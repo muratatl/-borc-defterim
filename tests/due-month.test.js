@@ -2,7 +2,7 @@
 // Denetim #13: ödeme, yapıldığı aya değil VADESİNİN ayına sayılır.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { launch, openApp, baseData } = require('./helpers');
+const { launch, openApp, baseData, payViaForm } = require('./helpers');
 
 let env;
 before(async () => { env = await launch(); });
@@ -13,8 +13,8 @@ const loan = (extra = {}) => ({ id: 'd1', name: 'Kredi', category: 'İhtiyaç kr
 const octPaid = { id: 'p0', name: 'Kredi', amount: 1000, date: '2026-10-25', type: 'debt', sourceId: 'd1', dueMonth: '2026-10', balanceBefore: 11000, balanceAfter: 10000 };
 
 test('Kasım taksiti 1 Aralık\'ta ödenince Kasım ödendi, Aralık bekliyor sayılır', async () => {
-  const app = await openApp(env, { date: DEC1, seed: baseData({ debts: [loan({ startDate: '2026-10-25' })], payments: [octPaid] }), dialogs: ['1000'] });
-  await app.page.evaluate(() => pay('debt', 'd1'));
+  const app = await openApp(env, { date: DEC1, seed: baseData({ debts: [loan({ startDate: '2026-10-25' })], payments: [octPaid] })});
+  await payViaForm(app.page, 'debt', 'd1', { amount: '1000' });
   const s = await app.stored();
   const p = s.payments.find(x => x.id !== 'p0');
   assert.equal(p.date, '2026-12-01');
@@ -30,16 +30,16 @@ test('Kasım taksiti 1 Aralık\'ta ödenince Kasım ödendi, Aralık bekliyor sa
 });
 
 test('takvim/yaklaşan kartından yapılan ödeme o kartın vadesine bağlanır', async () => {
-  const app = await openApp(env, { date: DEC1, seed: baseData({ debts: [loan({ startDate: '2026-10-25' })], payments: [octPaid] }), dialogs: ['1000'] });
-  await app.page.evaluate(() => pay('debt', 'd1', '2026-12'));
+  const app = await openApp(env, { date: DEC1, seed: baseData({ debts: [loan({ startDate: '2026-10-25' })], payments: [octPaid] })});
+  await payViaForm(app.page, 'debt', 'd1', { amount: '1000', dueArg: '2026-12' });
   const p = (await app.stored()).payments.find(x => x.id !== 'p0');
   assert.equal(p.dueMonth, '2026-12');
   await app.context.close();
 });
 
 test('başlangıç tarihi olmayan borçta varsayılan vade içinde bulunulan aydır', async () => {
-  const app = await openApp(env, { date: DEC1, seed: baseData({ debts: [loan()] }), dialogs: ['1000'] });
-  await app.page.evaluate(() => pay('debt', 'd1'));
+  const app = await openApp(env, { date: DEC1, seed: baseData({ debts: [loan()] })});
+  await payViaForm(app.page, 'debt', 'd1', { amount: '1000' });
   assert.equal((await app.stored()).payments[0].dueMonth, '2026-12');
   await app.context.close();
 });

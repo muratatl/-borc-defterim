@@ -57,3 +57,15 @@ function baseData(extra = {}) {
 }
 
 module.exports = { launch, openApp, baseData, ROOT };
+
+// Ödeme formunu açar, alanları doldurur ve kaydeder (#13 sonrası ödeme akışı).
+async function payViaForm(page, type, id, { amount, date, due, dueArg } = {}) {
+  await page.evaluate(([t, i, d]) => d ? pay(t, i, d) : pay(t, i), [type, id, dueArg || null]);
+  await page.waitForSelector('#modal.show #recordForm input[name=amount]');
+  if (amount !== undefined) await page.fill('#recordForm input[name=amount]', String(amount));
+  if (date !== undefined) await page.fill('#recordForm input[name=date]', date);
+  if (due !== undefined) await page.selectOption('#recordForm select[name=due]', due);
+  await page.click('#recordForm button[type=submit]');
+  await page.waitForTimeout(50);
+}
+module.exports.payViaForm = payViaForm;
