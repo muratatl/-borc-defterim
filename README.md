@@ -20,7 +20,7 @@ Dosyaların aynı dizin yapısında bulunması gerekir. GitHub Pages HTTPS üzer
 
 ## Çevrimdışı kullanım sınırı
 
-Service worker uygulama giriş sayfasını, manifesti ve ikonları önbelleğe alır. Daha önce çevrimiçi açılmış uygulama kabuğu internet yokken yeniden açılabilir. Cihazdaki yerel kayıtlar uygulama içinde kullanılmaya devam eder. Supabase oturum açma, hesap doğrulama ve bulut yedekleme internet gerektirir. Ekstre PDF/Excel analizinde kullanılan PDF.js, SheetJS ve OCR (Tesseract.js + tur/eng dil verisi) ilk kullanımda CDN üzerinden indirilir; dosyanın metin çıkarma/OCR işlemi tarayıcıda cihaz üzerinde yapılır ve ekstre dosyası analiz için uygulama sunucusuna yüklenmez. Bu nedenle OCR kütüphaneleri ve dil verisi daha önce indirilmemişse ilk analiz internet bağlantısı ister; tam çevrimdışı ilk kullanım bu sürümde garanti edilmez.
+Service worker uygulama giriş sayfasını, manifesti ve ikonları önbelleğe alır. Daha önce çevrimiçi açılmış uygulama kabuğu internet yokken yeniden açılabilir. Cihazdaki yerel kayıtlar uygulama içinde kullanılmaya devam eder. Supabase oturum açma, hesap doğrulama ve bulut yedekleme internet gerektirir. Ekstre okumada kullanılan SheetJS, PDF.js ve OCR (Tesseract.js + tur/eng dil verisi) depodaki `vendor/` klasöründen yüklenir; hiçbir CDN'e istek gitmez. Excel ve PDF okuyucular kurulumda önbelleğe alınır; OCR dosyaları (~13 MB) yalnızca OCR ilk kez kullanıldığında önbelleğe girer. Sürümler ve lisanslar: `vendor/README.md`.
 
 Uygulama kabuğu veya çevrimdışı kaynaklar değiştiğinde `sw.js` içindeki `CACHE_NAME` sürümünü artırın. Yeni service worker kurulduğunda eski Borç Defterim V8 önbelleği otomatik temizlenir; diğer sitelerin önbelleklerine dokunulmaz.
 
@@ -70,3 +70,14 @@ Uygulama kabuğu veya çevrimdışı kaynaklar değiştiğinde `sw.js` içindeki
 - Hesaplamalar cihazda, yerel veriler üzerinden yapılır. Eski yedeklerde yeni alanların bulunması zorunlu değildir.
 - Otomatik test paketi V8.5 aylık özet senaryolarıyla genişletildi; toplam 51/51 kontrol başarılı. Bu testler birim/aritmetik kontrolleridir; gerçek iPhone tarayıcısı, Supabase canlı senkronizasyonu ve takvim uygulaması testi değildir.
 - Service worker önbellek sürümü `v8-shell-9` olarak artırıldı.
+
+
+## Ekstreler – elle giriş ve dosyadan okuma
+
+- Ana yol elle giriştir: ekstre başlığı (kart, banka, son 4 hane, hesap kesim tarihi, son ödeme tarihi, ekstre toplamı, asgari ödeme) ve kalemler (tarih, açıklama, tutar, Harcama/İade, kategori, isteğe bağlı taksit). Kalemlerin net toplamı ekstre toplamından farklıysa "Fark: X TL" uyarısı çıkar; kaydetmeyi engellemez.
+- Dosyadan okuma: CSV, Excel (XLS/XLSX), PDF (metin katmanı) ve OCR ile taranmış PDF/görsel (Beta). Şifreli PDF'te şifre sorulur; şifre yalnızca okuma süresince bellekte tutulur, saklanmaz. Okunan satırlar önizlemede düzeltilir, silinir ve onaylanmadan kaydedilmez. Aynı kalem ikinci kez eklenmez.
+- Ayrıştırıcı mimarisi `js/parsers/`: `common.js` (Türkçe tarih/tutar/taksit/kuruş yardımcıları, banka modülü kaydı), `generic.js` (bankadan bağımsız okuma + güven göstergesi), `input.js` (dosya okuma). Banka modülü yalnızca gerçek ekstre örneğiyle doğrulanabilen bankalar için yazılır; şu an doğrulanmış modül yoktur, tüm ekstreler "genel okuma (kontrol et)" ile okunur.
+- Ekstre içeriği hiçbir sunucuya gönderilmez, saklanmaz (yalnızca kaydettiğin kalemler) ve konsola yazılmaz.
+- İadeler pozitif tutar ve `refund: true` ile saklanır; aylık toplam, kategori dağılımı ve bütçe limitlerinden düşülür.
+- Kartlarda artık yalnızca son 4 hane (`last4`) saklanır; eski verilerdeki tam kart numarası şema 3 göçünde silinir.
+- Gerçek ekstrelerle test: dosyaları `tests/private-fixtures/` klasörüne koy (git dışında, commit edilmez). İsteğe bağlı `<dosya>.expected.json` ile satır sayısı ve toplamlar doğrulanır; klasör yoksa bu testler "atlandı" olarak raporlanır.
