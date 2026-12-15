@@ -34,7 +34,7 @@ async function launch() {
 
 // Uygulamayı açar. seed verilirse sayfa yüklenmeden önce localStorage'a yazılır.
 // dialogs: prompt/confirm için sırayla verilecek yanıtlar (prompt'a string, confirm'e true/false).
-async function openApp(env, { seed = null, seedRaw = null, serviceWorkers = 'block', dialogs = [], date = null, timezoneId = undefined } = {}) {
+async function openApp(env, { seed = null, seedRaw = null, serviceWorkers = 'block', dialogs = [], date = null, timezoneId = undefined, notify = null } = {}) {
   const context = await env.browser.newContext({ serviceWorkers, ...(timezoneId ? { timezoneId } : {}) });
   await context.route(url => !url.href.startsWith(env.origin), route => route.abort());
   const page = await context.newPage();
@@ -48,6 +48,8 @@ async function openApp(env, { seed = null, seedRaw = null, serviceWorkers = 'blo
     if (a === false || a === null) d.dismiss(); else d.accept(typeof a === 'string' ? a : undefined);
   });
   if (date) await page.clock.setFixedTime(new Date(date));
+  // notify: sahte bildirim adapter'ı seçenekleri ({ permission, grant }); verilirse sayfa yüklenmeden kurulur.
+  if (notify) { await context.addInitScript(o => { window.__FAKE_NOTIFY_OPTS = o; }, notify); await context.addInitScript({ path: path.join(__dirname, 'fake-notify.js') }); }
   if (seed || seedRaw !== null) await context.addInitScript(([k, v]) => { if (!sessionStorage.getItem('__seeded')) { localStorage.setItem(k, v); sessionStorage.setItem('__seeded', '1'); } }, ['borcDefterim_v3', seedRaw !== null ? seedRaw : JSON.stringify(seed)]);
   await page.goto(env.origin + '/index.html');
   await page.waitForFunction(() => window.__bdReady === true);
