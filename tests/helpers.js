@@ -34,7 +34,7 @@ async function launch() {
 
 // Uygulamayı açar. seed verilirse sayfa yüklenmeden önce localStorage'a yazılır.
 // dialogs: prompt/confirm için sırayla verilecek yanıtlar (prompt'a string, confirm'e true/false).
-async function openApp(env, { seed = null, serviceWorkers = 'block', dialogs = [], date = null } = {}) {
+async function openApp(env, { seed = null, seedRaw = null, serviceWorkers = 'block', dialogs = [], date = null } = {}) {
   const context = await env.browser.newContext({ serviceWorkers });
   await context.route(url => !url.href.startsWith(env.origin), route => route.abort());
   const page = await context.newPage();
@@ -48,7 +48,7 @@ async function openApp(env, { seed = null, serviceWorkers = 'block', dialogs = [
     if (a === false || a === null) d.dismiss(); else d.accept(typeof a === 'string' ? a : undefined);
   });
   if (date) await page.clock.setFixedTime(new Date(date));
-  if (seed) await context.addInitScript(([k, v]) => { if (!sessionStorage.getItem('__seeded')) { localStorage.setItem(k, v); sessionStorage.setItem('__seeded', '1'); } }, ['borcDefterim_v3', JSON.stringify(seed)]);
+  if (seed || seedRaw !== null) await context.addInitScript(([k, v]) => { if (!sessionStorage.getItem('__seeded')) { localStorage.setItem(k, v); sessionStorage.setItem('__seeded', '1'); } }, ['borcDefterim_v3', seedRaw !== null ? seedRaw : JSON.stringify(seed)]);
   await page.goto(env.origin + '/index.html');
   await page.waitForFunction(() => window.__bdReady === true);
   return { page, context, errors, answers, dialogLog, stored: () => readStored(page), idb: key => readIdb(page, key) };
@@ -66,11 +66,26 @@ async function readIdb(page, key) {
 }
 async function readStored(page) { const t = await readIdb(page, 'data'); return t === undefined ? null : JSON.parse(t); }
 
+// IndexedDB'ye doğrudan ham değer yazar (bozuk veri benzetimi için).
+async function writeIdb(page, key, value) {
+  await page.evaluate(([k, v]) => new Promise((resolve, reject) => {
+    const r = indexedDB.open('borc-defterim');
+    r.onsuccess = () => { const db = r.result; const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => { db.close(); resolve(); }; t.onerror = () => reject(t.error); };
+    r.onerror = () => reject(r.error);
+  }), [key, value]);
+}
+// Bir düğmeye basıldığında inen dosyanın metnini döndürür.
+async function downloadText(page, selector) {
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click(selector)]);
+  const fs = require('fs');
+  return { name: dl.suggestedFilename(), text: fs.readFileSync(await dl.path(), 'utf8') };
+}
+
 function baseData(extra = {}) {
   return { debts: [], cards: [], payments: [], subscriptions: [], snapshots: [], expenses: [], settings: { r3: true, r1: true, r0: true, expenseLimits: {}, monthlyIncome: 0 }, ...extra };
 }
 
-module.exports = { launch, openApp, baseData, readIdb, readStored, ROOT };
+module.exports = { launch, openApp, baseData, readIdb, readStored, writeIdb, downloadText, ROOT };
 
 // Ödeme formunu açar, alanları doldurur ve kaydeder (#13 sonrası ödeme akışı).
 async function payViaForm(page, type, id, { amount, date, due, dueArg } = {}) {

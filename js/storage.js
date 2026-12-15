@@ -204,7 +204,7 @@
       try {
         knownRev = await adapter.put({ [KEYS.data]: text }, { expectRev: knownRev });
         announce();
-        return { ok: true, rev: knownRev };
+        return { ok: true, rev: knownRev, text };
       } catch (e) { return { ok: false, error: e }; }
     };
     const p = queue.then(run, run);
