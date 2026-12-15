@@ -6,6 +6,7 @@
  *      get(key) -> Promise<string|undefined>
  *      put(entries, {expectRev}) -> Promise<number>   // tek işlemde (atomik) yazar, 'rev' sayacını 1 artırır;
  *                                                       // expectRev verilmiş ve depodaki rev farklıysa ConflictError
+ *                                                       // keepRev:true -> yan kayıt (kopya, karantina): rev'e dokunmaz, kontrol etmez
  *      del(keys) -> Promise<void>
  *      list(prefix) -> Promise<string[]>
  *    Şimdilik IndexedDB (web). IndexedDB açılamazsa localStorage adaptörüne düşülür.
@@ -53,11 +54,12 @@
       name: 'indexeddb',
       ready: () => db().then(() => true),
       get: key => tx('readonly', store => { const r = store.get(key); return () => r.result; }),
-      put: (entries, { expectRev } = {}) => tx('readwrite', (store, t, fail) => {
+      put: (entries, { expectRev, keepRev = false } = {}) => tx('readwrite', (store, t, fail) => {
         let next;
         const r = store.get(KEYS.rev);
         r.onsuccess = () => {
           const cur = Number(r.result) || 0;
+          if (keepRev) { next = cur; for (const [k, v] of Object.entries(entries)) store.put(v, k); return; }
           if (expectRev !== undefined && cur !== expectRev) { fail(conflictError()); return; }
           next = cur + 1;
           for (const [k, v] of Object.entries(entries)) store.put(v, k);
@@ -77,12 +79,13 @@
       name: 'localstorage',
       ready: () => Promise.resolve(true),
       get: key => Promise.resolve(localStorage.getItem(P + key) ?? undefined),
-      put: (entries, { expectRev } = {}) => new Promise((resolve, reject) => {
+      put: (entries, { expectRev, keepRev = false } = {}) => new Promise((resolve, reject) => {
         const cur = Number(localStorage.getItem(P + KEYS.rev)) || 0;
-        if (expectRev !== undefined && cur !== expectRev) return reject(conflictError());
+        if (!keepRev && expectRev !== undefined && cur !== expectRev) return reject(conflictError());
         const old = {};
         try {
           for (const [k, v] of Object.entries(entries)) { old[k] = localStorage.getItem(P + k); localStorage.setItem(P + k, v); }
+          if (keepRev) { resolve(cur); return; }
           localStorage.setItem(P + KEYS.rev, String(cur + 1));
           resolve(cur + 1);
         } catch (e) {
@@ -136,7 +139,7 @@
       if (seen.has(sig)) continue;
       seen.add(sig); list.push({ at: nowIso(), source, collection: x.collection, errors: x.errors, record: x.record });
     }
-    knownRev = await adapter.put({ [KEYS.quarantine]: JSON.stringify(list) }, { expectRev: knownRev });
+    await adapter.put({ [KEYS.quarantine]: JSON.stringify(list) }, { keepRev: true }); // yan kayıt: veri sürümünü (rev) değiştirmez
     return list.length;
   }
 
@@ -157,7 +160,7 @@
     catch (e) {
       // Bozuk veri: orijinali kurtarma anahtarına kopyala, ana veriyi boş aç; orijinal hiçbir zaman ezilmez.
       const key = RECOVERY_PREFIX + nowIso();
-      knownRev = await adapter.put({ [key]: String(text) }, { expectRev: knownRev });
+      await adapter.put({ [key]: String(text) }, { keepRev: true });
       report.corrupt = { key, size: String(text).length, source: report.fromLegacy ? 'localStorage' : adapter.name, error: e.message };
       return { data: emptyData(), report };
     }
@@ -216,7 +219,7 @@
   async function snapshot(data, reason) {
     const at = nowIso(), id = SNAP_PREFIX + at + '-' + (++snapSeq).toString(36) + Math.random().toString(36).slice(2, 6); // saat sabit/aynı olsa da çakışmaz
     const body = JSON.stringify({ id, at, reason, schemaVersion: S.SCHEMA_VERSION, data: JSON.stringify(data) });
-    knownRev = await adapter.put({ [id]: body }, { expectRev: knownRev });
+    await adapter.put({ [id]: body }, { keepRev: true }); // yan kayıt: diğer sekmelerde sahte çakışma yaratmaz
     const keys = (await adapter.list(SNAP_PREFIX)).sort();
     if (keys.length > MAX_SNAPSHOTS) await adapter.del(keys.slice(0, keys.length - MAX_SNAPSHOTS));
     return id;
