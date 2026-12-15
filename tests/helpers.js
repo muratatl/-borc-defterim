@@ -1,0 +1,59 @@
+'use strict';
+// Uçtan uca testler için ortak yardımcılar: depo kökünü statik olarak sunar,
+// index.html'i gerçek Chromium'da açar. Dış ağ (Supabase/CDN) istekleri engellenir;
+// böylece testler çevrimdışı ve deterministik çalışır.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require('playwright');
+
+const ROOT = path.resolve(__dirname, '..');
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+
+function startServer() {
+  return new Promise(resolve => {
+    const server = http.createServer((req, res) => {
+      const urlPath = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+      let file = path.join(ROOT, urlPath === '/' ? 'index.html' : urlPath);
+      if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end('not found'); return; }
+      res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+      fs.createReadStream(file).pipe(res);
+    });
+    server.listen(0, '127.0.0.1', () => resolve({ server, origin: `http://127.0.0.1:${server.address().port}` }));
+  });
+}
+
+async function launch() {
+  const { server, origin } = await startServer();
+  const browser = await chromium.launch();
+  return {
+    origin, browser,
+    async close() { await browser.close(); await new Promise(r => server.close(r)); }
+  };
+}
+
+// Uygulamayı açar. seed verilirse sayfa yüklenmeden önce localStorage'a yazılır.
+// dialogs: prompt/confirm için sırayla verilecek yanıtlar (prompt'a string, confirm'e true/false).
+async function openApp(env, { seed = null, serviceWorkers = 'block', dialogs = [], date = null } = {}) {
+  const context = await env.browser.newContext({ serviceWorkers });
+  await context.route(url => !url.href.startsWith(env.origin), route => route.abort());
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const answers = [...dialogs];
+  page.on('dialog', d => {
+    const a = answers.length ? answers.shift() : (d.type() === 'prompt' ? null : true);
+    if (a === false || a === null) d.dismiss(); else d.accept(typeof a === 'string' ? a : undefined);
+  });
+  if (date) await page.clock.setFixedTime(new Date(date));
+  if (seed) await context.addInitScript(([k, v]) => { if (!sessionStorage.getItem('__seeded')) { localStorage.setItem(k, v); sessionStorage.setItem('__seeded', '1'); } }, ['borcDefterim_v3', JSON.stringify(seed)]);
+  await page.goto(env.origin + '/index.html');
+  await page.waitForFunction(() => typeof render === 'function');
+  return { page, context, errors, answers, stored: () => page.evaluate(() => JSON.parse(localStorage.getItem('borcDefterim_v3'))) };
+}
+
+function baseData(extra = {}) {
+  return { debts: [], cards: [], payments: [], subscriptions: [], snapshots: [], expenses: [], settings: { r3: true, r1: true, r0: true, expenseLimits: {}, monthlyIncome: 0 }, ...extra };
+}
+
+module.exports = { launch, openApp, baseData, ROOT };
