@@ -25,9 +25,9 @@ test('geçersiz ekstre alanları reddedilir', () => {
 
 test('harcamada iade, ekstre bağı ve taksit alanları isteğe bağlı ve doğrulanır', () => {
   const ok = { id: 'e1', name: 'İade', amount: 50, date: '2026-12-01', refund: true, statementId: 'st1', installment: { current: 2, total: 6 } };
-  const r = S.validateData({ expenses: [ok, { id: 'e2', name: 'X', amount: 1, date: '2026-12-01', installment: { current: 3 } }, { id: 'e3', name: 'X', amount: 1, date: '2026-12-01', refund: 'evet' }, { id: 'e4', name: 'X', amount: 1, date: '2026-12-01', installment: { current: 7, total: 6 } }] });
+  const r = S.validateData({ expenses: [ok, { id: 'e2', name: 'X', amount: 1, date: '2026-12-01', installment: { current: null, total: 3 } }, { id: 'e2b', name: 'X', amount: 1, date: '2026-12-01', installment: {} }, { id: 'e3', name: 'X', amount: 1, date: '2026-12-01', refund: 'evet' }, { id: 'e4', name: 'X', amount: 1, date: '2026-12-01', installment: { current: 7, total: 6 } }] });
   assert.deepEqual(r.data.expenses.map(e => e.id), ['e1', 'e2']);
-  assert.deepEqual(r.invalid.map(x => x.record.id), ['e3', 'e4']);
+  assert.deepEqual(r.invalid.map(x => x.record.id), ['e2b', 'e3', 'e4']);
 });
 
 test('eski sürüm (2) veri göçü: kart numarası yalnızca son 4 haneye iner, diğer alanlar korunur', () => {

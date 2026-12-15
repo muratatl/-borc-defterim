@@ -96,7 +96,9 @@
       bool(r, 'refund', e); text(r, 'statementId', e);
       if (r.installment !== undefined && r.installment !== null) {
         const t = r.installment;
-        if (!isObj(t) || !Number.isInteger(t.current) || t.current < 1 || (t.total !== undefined && t.total !== null && (!Number.isInteger(t.total) || t.total < t.current))) e.push('installment geçersiz (kaçıncı/toplam)');
+        const okN = v => v === undefined || v === null || (Number.isInteger(v) && v >= 1 && v <= 99);
+        const has = v => v !== undefined && v !== null;
+        if (!isObj(t) || !okN(t.current) || !okN(t.total) || (!has(t.current) && !has(t.total)) || (has(t.current) && has(t.total) && t.total < t.current)) e.push('installment geçersiz (kaçıncı/toplam)');
       }
     },
     statements(r, e) {
