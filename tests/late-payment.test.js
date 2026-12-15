@@ -40,3 +40,13 @@ test('vadesinden önce yapılan ödeme geç sayılmaz', async () => {
   assert.equal((await app.stored()).payments[0].late, false);
   await app.context.close();
 });
+
+test('aynı taksit iki kısmi geç ödemeyle kapanırsa sayaç 1, başka geç taksitle 2 olur', async () => {
+  const app = await openApp(env, { date: DEC10, seed: baseData({ debts: [loan] }) });
+  await payViaForm(app.page, 'debt', 'd1', { amount: '400', date: '2026-12-01', due: '2026-11' });
+  await payViaForm(app.page, 'debt', 'd1', { amount: '600', date: '2026-12-02', due: '2026-11' });
+  assert.deepEqual(await counter(app.page), ['1']);
+  await payViaForm(app.page, 'debt', 'd1', { amount: '1000', date: '2026-12-03', due: '2026-10' });
+  assert.deepEqual(await counter(app.page), ['2']);
+  await app.context.close();
+});
