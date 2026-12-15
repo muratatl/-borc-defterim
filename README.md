@@ -1,4 +1,6 @@
-# Borç Defterim V8
+# Borç Defterim
+
+Sürüm etiketi tek yerde tutulur: `js/version.js` (`BD_VERSION`). Başlık, üst bilgi ve takvim dışa aktarımı buradan okur.
 
 ## GitHub Pages dağıtımı
 
@@ -22,7 +24,7 @@ Dosyaların aynı dizin yapısında bulunması gerekir. GitHub Pages HTTPS üzer
 
 Service worker uygulama giriş sayfasını, manifesti ve ikonları önbelleğe alır. Daha önce çevrimiçi açılmış uygulama kabuğu internet yokken yeniden açılabilir. Cihazdaki yerel kayıtlar uygulama içinde kullanılmaya devam eder. Uygulama hiçbir sunucuya veri göndermez; tüm kayıtlar yalnızca cihazda (IndexedDB) tutulur. Ekstre okumada kullanılan SheetJS, PDF.js ve OCR (Tesseract.js + tur/eng dil verisi) depodaki `vendor/` klasöründen yüklenir; hiçbir CDN'e istek gitmez. Excel ve PDF okuyucular kurulumda önbelleğe alınır; OCR dosyaları (~13 MB) yalnızca OCR ilk kez kullanıldığında önbelleğe girer. Sürümler ve lisanslar: `vendor/README.md`.
 
-Uygulama kabuğu veya çevrimdışı kaynaklar değiştiğinde `sw.js` içindeki `CACHE_NAME` sürümünü artırın. Yeni service worker kurulduğunda eski Borç Defterim V8 önbelleği otomatik temizlenir; diğer sitelerin önbelleklerine dokunulmaz.
+Uygulama kabuğu veya çevrimdışı kaynaklar değiştiğinde `sw.js` içindeki `CACHE_NAME` sürümünü artırın. Yeni service worker kurulduğunda eski Borç Defterim önbelleği otomatik temizlenir; diğer sitelerin önbelleklerine dokunulmaz.
 
 ## Güvenlik notu
 
