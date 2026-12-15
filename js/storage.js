@@ -261,11 +261,29 @@
     try { if (st.persisted && await st.persisted()) return 'granted'; return (await st.persist()) ? 'granted' : 'denied'; } catch (_) { return 'denied'; }
   }
 
-  // "Tüm kayıtları sil": eski localStorage kopyası da kaldırılır (bu kullanıcı isteğiyle yapılır).
+  // "Tüm kayıtları sil": ana veri boş veriyle değiştirilir; güvenlik kopyaları, karantina, kurtarma kopyaları,
+  // göç öncesi kopya ve eski localStorage kopyası dahil depodaki her şey silinir. Kullanıcının açık isteğiyle yapılır.
+  function wipeAll(empty) {
+    const run = async () => {
+      let text;
+      try {
+        text = JSON.stringify({ ...empty, schemaVersion: S.SCHEMA_VERSION, app: S.APP_ID });
+        knownRev = await adapter.put({ [KEYS.data]: text });
+        const rest = (await adapter.list('')).filter(k => k !== KEYS.data && k !== KEYS.rev);
+        if (rest.length) await adapter.del(rest);
+        prefs.remove(LEGACY_KEY);
+        announce();
+        return { ok: true, rev: knownRev, text };
+      } catch (e) { return { ok: false, error: e }; }
+    };
+    const p = queue.then(run, run);
+    queue = p.then(() => {}, () => {});
+    return p;
+  }
   function clearLegacyCopy() { prefs.remove(LEGACY_KEY); return adapter.del([KEYS.legacy]); }
 
   root.BDStore = {
-    open, save, snapshot, listSnapshots, restore, processRaw, appendQuarantine: inv => appendQuarantine(inv, 'içe aktarma'),
+    open, save, wipeAll, snapshot, listSnapshots, restore, processRaw, appendQuarantine: inv => appendQuarantine(inv, 'içe aktarma'),
     getQuarantine, getRecovery, onExternalChange, requestPersistence, clearLegacyCopy, prefs,
     idle: () => queue,
     get adapterName() { return adapter ? adapter.name : null; },
