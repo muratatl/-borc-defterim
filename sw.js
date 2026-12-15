@@ -1,9 +1,9 @@
 'use strict';
-const CACHE_NAME = 'borc-defterim-v8-shell-13';
+const CACHE_NAME = 'borc-defterim-v8-shell-14';
 // Depoya alınmış dış kütüphaneler (vendor/) ayrı ve kalıcı önbellekte: dosya yolları sürümle birlikte değişmediği için
 // kütüphane güncellenince VENDOR_CACHE adı artırılır. Uygulama güncellemelerinde silinmez.
 const VENDOR_CACHE = 'borc-defterim-vendor-1';
-const APP_SHELL = ['./', './index.html', './manifest.json', './js/schema.js', './js/storage.js', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png', './icons/maskable-512.png'];
+const APP_SHELL = ['./', './index.html', './manifest.json', './js/schema.js', './js/storage.js', './js/parsers/common.js', './js/parsers/generic.js', './js/parsers/input.js', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png', './icons/maskable-512.png'];
 // Ekstre içe aktarma (Excel/PDF) kurulumda önbelleğe alınır; OCR dosyaları (~13 MB) yalnızca ilk kullanımda önbelleğe girer.
 const VENDOR_PRECACHE = ['./vendor/xlsx/xlsx.full.min.js', './vendor/pdfjs/pdf.min.mjs', './vendor/pdfjs/pdf.worker.min.mjs'];
 
