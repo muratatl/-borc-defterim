@@ -30,7 +30,7 @@ test('açılış ve tüm ekranlarda kullanım sırasında dış alan adına iste
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(env.origin + '/index.html');
   await page.waitForFunction(() => window.__bdReady === true);
-  for (const t of ['overview', 'debts', 'cards', 'subscriptions', 'expenses', 'statement', 'calendar', 'history', 'settings']) await page.evaluate(tab => switchTab(tab), t);
+  for (const t of ['overview', 'debts', 'cards', 'subscriptions', 'expenses', 'statement', 'calendar', 'history', 'settings', 'data']) await page.evaluate(tab => switchTab(tab), t);
   await Promise.all([page.waitForEvent('download'), page.evaluate(() => exportData())]);
   await page.evaluate(() => { data.expenses.push({ id: 'e2', name: 'Yeni', amount: 5, category: 'Market', date: '2026-12-02' }); return save(); });
   await page.reload();

@@ -31,7 +31,7 @@ async function prepare() {
   assert.ok(keys.some(k => k.startsWith('snap-premigration:')));
   assert.ok(keys.includes('quarantine'));
   assert.ok(keys.includes('legacy-localStorage'));
-  await app.page.evaluate(() => switchTab('settings'));
+  await app.page.evaluate(() => switchTab('data'));
   await app.page.click('#clearData');
   await app.page.waitForSelector('#clearDialog.show');
   return app;

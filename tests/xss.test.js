@@ -32,7 +32,7 @@ const evil = {
   settings: { r3: true, r1: true, r0: true, monthlyIncome: 30000, expenseLimits: { [P.img]: 500, [P.js]: 400 } }
 };
 
-const TABS = ['overview', 'debts', 'cards', 'subscriptions', 'expenses', 'statement', 'calendar', 'history', 'settings'];
+const TABS = ['overview', 'debts', 'cards', 'subscriptions', 'expenses', 'statement', 'calendar', 'history', 'settings', 'data'];
 
 async function importEvil() {
   const app = await openApp(env, { dialogs: [true], date: '2026-12-15T10:00:00' });

@@ -45,7 +45,7 @@ const violations = page => page.evaluate(() => window.__csp);
 
 test('CSP altında uygulama açılır, tüm ekranlar, formlar ve dışa aktarmalar ihlalsiz çalışır', async () => {
   const app = await openWithCsp();
-  for (const t of ['overview', 'debts', 'cards', 'subscriptions', 'expenses', 'statement', 'calendar', 'history', 'settings']) await app.page.evaluate(tab => switchTab(tab), t);
+  for (const t of ['overview', 'debts', 'cards', 'subscriptions', 'expenses', 'statement', 'calendar', 'history', 'settings', 'data']) await app.page.evaluate(tab => switchTab(tab), t);
   await app.page.evaluate(() => switchTab('expenses'));
   await app.page.click('[data-action="openForm"][data-type="expense"]');
   await app.page.fill('#recordForm input[name=name]', 'Kahve');

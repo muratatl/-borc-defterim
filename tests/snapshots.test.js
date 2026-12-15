@@ -50,7 +50,7 @@ test('#19 en fazla son 5 anlık görüntü saklanır; ayarlarda listelenir ve ge
   assert.equal(snaps.length, 5);
   assert.equal(snaps[0].reason, 'Deneme 6');
   await app.page.evaluate(() => { data.debts = []; return save(); });
-  await app.page.evaluate(() => switchTab('settings'));
+  await app.page.evaluate(() => switchTab('data'));
   await app.page.evaluate(() => renderSnapshotList());
   await app.page.click('#snapshotList [data-restore-snapshot]');
   await app.page.waitForFunction(() => data.debts.length === 1);
