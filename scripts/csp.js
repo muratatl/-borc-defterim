@@ -8,8 +8,6 @@ const path = require('path');
 const crypto = require('crypto');
 
 const FILE = path.join(__dirname, '..', 'index.html');
-const SUPABASE_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js';
-const SUPABASE_API = 'https://fujcbmfindlknuqiclja.supabase.co';
 
 function inlineScripts(html) {
   return [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
@@ -20,11 +18,11 @@ function hashes(html) {
 function policy(html) {
   return [
     "default-src 'self'",
-    `script-src 'self' ${hashes(html).join(' ')} ${SUPABASE_JS}`,
+    `script-src 'self' ${hashes(html).join(' ')}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self'",
-    `connect-src 'self' ${SUPABASE_API}`,
+    "connect-src 'self'",
     "worker-src 'self'",
     "manifest-src 'self'",
     "object-src 'none'",

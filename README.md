@@ -20,14 +20,13 @@ Dosyaların aynı dizin yapısında bulunması gerekir. GitHub Pages HTTPS üzer
 
 ## Çevrimdışı kullanım sınırı
 
-Service worker uygulama giriş sayfasını, manifesti ve ikonları önbelleğe alır. Daha önce çevrimiçi açılmış uygulama kabuğu internet yokken yeniden açılabilir. Cihazdaki yerel kayıtlar uygulama içinde kullanılmaya devam eder. Supabase oturum açma, hesap doğrulama ve bulut yedekleme internet gerektirir. Ekstre okumada kullanılan SheetJS, PDF.js ve OCR (Tesseract.js + tur/eng dil verisi) depodaki `vendor/` klasöründen yüklenir; hiçbir CDN'e istek gitmez. Excel ve PDF okuyucular kurulumda önbelleğe alınır; OCR dosyaları (~13 MB) yalnızca OCR ilk kez kullanıldığında önbelleğe girer. Sürümler ve lisanslar: `vendor/README.md`.
+Service worker uygulama giriş sayfasını, manifesti ve ikonları önbelleğe alır. Daha önce çevrimiçi açılmış uygulama kabuğu internet yokken yeniden açılabilir. Cihazdaki yerel kayıtlar uygulama içinde kullanılmaya devam eder. Uygulama hiçbir sunucuya veri göndermez; tüm kayıtlar yalnızca cihazda (IndexedDB) tutulur. Ekstre okumada kullanılan SheetJS, PDF.js ve OCR (Tesseract.js + tur/eng dil verisi) depodaki `vendor/` klasöründen yüklenir; hiçbir CDN'e istek gitmez. Excel ve PDF okuyucular kurulumda önbelleğe alınır; OCR dosyaları (~13 MB) yalnızca OCR ilk kez kullanıldığında önbelleğe girer. Sürümler ve lisanslar: `vendor/README.md`.
 
 Uygulama kabuğu veya çevrimdışı kaynaklar değiştiğinde `sw.js` içindeki `CACHE_NAME` sürümünü artırın. Yeni service worker kurulduğunda eski Borç Defterim V8 önbelleği otomatik temizlenir; diğer sitelerin önbelleklerine dokunulmaz.
 
 ## Güvenlik notu
 
-Ön yüz içinde yalnızca Supabase publishable/anon anahtarı bulunmalıdır. Service role anahtarı istemci dosyalarına eklenmemelidir. `borc_defterim_backup` tablosunda kullanıcı kimliği bazlı RLS politikaları ayrıca etkinleştirilmeli ve gerçek iki ayrı hesapla doğrulanmalıdır. Bu paketleme aşamasındaki testler gerçek Supabase RLS doğrulamasının yerine geçmez.
-
+Bulut yedekleme (Supabase) Tur 5'te tamamen kaldırıldı: giriş/kayıt arayüzü, senkronizasyon, bulut kütüphanesi ve CSP izinleri yok. CSP `connect-src 'self'`; uygulama hiçbir dış alan adına istek göndermez (testle doğrulanır). Eski sürümden kalan bulut oturum anahtarı açılışta cihazdan silinir. Verilerin yedeği için düzenli olarak JSON yedeği indir.
 
 ## V8.1 – Takvim ve borç dağılımı
 - Takvimde gün seçimi: seçilen tarihin ödemeleri, hatırlatmaları ve günlük ödeme toplamı gösterilir. Kart kesim/son ödeme hatırlatmaları tutarı bilinmediği için günlük ödeme toplamına katılmaz.
@@ -57,7 +56,7 @@ Uygulama kabuğu veya çevrimdışı kaynaklar değiştiğinde `sw.js` içindeki
 - Kart ödemesinde girilen gerçek tutar kaydedilir; ödeme tutarı ekstre borcunu aşsa bile toplam kullanılan bakiyeden düşülür. Kullanılabilir limit, ödeme tutarı kadar artırılır ve kart limitiyle sınırlandırılır.
 - Ekstre borcu ayrı azaltılır; toplam kullanım sıfırlanmadıkça kartın tamamı ödenmiş sayılmaz. Kullanılan bakiyeyi aşan ödeme ayrıca `creditBalance` olarak izlenir.
 - Son kart ödemesi düzenlenirken ödeme farkı kullanılabilir limite uygulanır; ödeme silinirken önceki kullanılabilir limit geri yüklenir.
-- Kart hesabı için 30 ek aritmetik kontrol dahil toplam 42 test çalıştırıldı. Bunlar yardımcı fonksiyon ve mevcut özellik testleridir; gerçek iPhone arayüz testi, canlı banka ekstresiyle uçtan uca test ve Supabase senkronizasyon testi değildir.
+- Kart hesabı için 30 ek aritmetik kontrol dahil toplam 42 test çalıştırıldı. Bunlar yardımcı fonksiyon ve mevcut özellik testleridir; gerçek iPhone arayüz testi, canlı banka ekstresiyle uçtan uca test ve bulut senkronizasyon testi (o sürümde) değildir.
 - Service worker önbellek sürümü `v8-shell-8` olarak artırıldı.
 
 
@@ -68,7 +67,7 @@ Uygulama kabuğu veya çevrimdışı kaynaklar değiştiğinde `sw.js` içindeki
 - Abonelikler aylık ortalama maliyet olarak değil, gerçek ödeme döngülerine göre seçilen ayın vadesine dahil edilir. Gelir-bütçe görünümünde ise aktif aboneliklerin aylık karşılığı ayrı gösterilmeye devam eder.
 - Kart ekstresi dönem anahtarı olmayan eski kayıtlar tahmini olarak bir aya bağlanmaz; dönem eşleştirme uyarısı gösterilir. Ekstre Laboratuvarı kesim tarihini okuyabildiğinde `statementPeriodKey`, dönem tutarı ve son ödeme tarihi karta yazılır; kart ödemeleri de bu dönem anahtarını taşır.
 - Hesaplamalar cihazda, yerel veriler üzerinden yapılır. Eski yedeklerde yeni alanların bulunması zorunlu değildir.
-- Otomatik test paketi V8.5 aylık özet senaryolarıyla genişletildi; toplam 51/51 kontrol başarılı. Bu testler birim/aritmetik kontrolleridir; gerçek iPhone tarayıcısı, Supabase canlı senkronizasyonu ve takvim uygulaması testi değildir.
+- Otomatik test paketi V8.5 aylık özet senaryolarıyla genişletildi; toplam 51/51 kontrol başarılı. Bu testler birim/aritmetik kontrolleridir; gerçek iPhone tarayıcısı, bulut senkronizasyonu (o sürümde) ve takvim uygulaması testi değildir.
 - Service worker önbellek sürümü `v8-shell-9` olarak artırıldı.
 
 

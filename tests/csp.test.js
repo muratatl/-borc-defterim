@@ -40,7 +40,7 @@ async function openWithCsp() {
   await page.waitForFunction(() => window.__bdReady === true);
   return { context, page, errors };
 }
-// Engellenen dış istekler (Supabase CDN'i testte kapalı) CSP ihlali değildir; yalnızca CSP olaylarına bakılır.
+// Yalnızca CSP ihlal olaylarına bakılır.
 const violations = page => page.evaluate(() => window.__csp);
 
 test('CSP altında uygulama açılır, tüm ekranlar, formlar ve dışa aktarmalar ihlalsiz çalışır', async () => {

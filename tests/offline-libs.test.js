@@ -1,6 +1,6 @@
 'use strict';
-// Tur 4 #16: dış kütüphaneler depodan (vendor/) yüklenir. Dış istekler tamamen engelliyken (Supabase hariç)
-// ekstre içe aktarma (CSV/Excel/PDF) ve OCR çalışır; uygulama açılırken Supabase dışında hiçbir dış alan adına istek gitmez.
+// Tur 4 #16: dış kütüphaneler depodan (vendor/) yüklenir. Dış istekler tamamen engelliyken
+// ekstre içe aktarma (CSV/Excel/PDF) ve OCR çalışır; uygulama hiçbir dış alan adına istek göndermez.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -12,7 +12,6 @@ let env;
 before(async () => { env = await launch(); });
 after(async () => { await env.close(); });
 
-const SUPABASE = u => /^https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@/.test(u) || /\.supabase\.co\//.test(u);
 async function openTracked(opts = {}) {
   const context = await env.browser.newContext({ serviceWorkers: 'block' });
   const requests = [];
@@ -33,21 +32,9 @@ async function analyze(app, name, buffer, mimeType) {
   await app.page.click('#statementAnalyze');
 }
 
-test('#16 açılışta Supabase dışında hiçbir dış alan adına istek gitmez', async () => {
-  const app = await openTracked();
-  await app.page.waitForTimeout(300);
-  const ext = app.requests.filter(u => !u.startsWith(env.origin) && !SUPABASE(u));
-  assert.deepEqual(ext, []);
-  await app.context.close();
-});
-
-test('#16 supabase-js sürümü sabit ve SRI ile yükleniyor', async () => {
+test('#16 kütüphaneler CDN adresinden yüklenmez', () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  const tag = html.match(/<script[^>]*supabase-js[^>]*>/)[0];
-  assert.match(tag, /supabase-js@2\.\d+\.\d+\/dist\/umd\/supabase\.js/);
-  assert.match(tag, /integrity="sha384-[A-Za-z0-9+/=]{64}"/);
-  assert.match(tag, /crossorigin="anonymous"/);
-  assert.doesNotMatch(html, /cdnjs\.cloudflare\.com|npm\/xlsx@|npm\/tesseract\.js@/);
+  assert.doesNotMatch(html, /cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|npm\/xlsx@|npm\/tesseract\.js@|unpkg\.com/);
 });
 
 test('#16 Excel ekstresi dış istek olmadan içe aktarılır (xlsx depodan, 0.20.2+)', async () => {
@@ -55,7 +42,7 @@ test('#16 Excel ekstresi dış istek olmadan içe aktarılır (xlsx depodan, 0.2
   await analyze(app, 'ekstre.xlsx', xlsxFile(), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   await app.page.waitForFunction(() => statementRows.length === 2, null, { timeout: 20000 });
   assert.equal(await app.page.evaluate(() => XLSX.version), '0.20.3');
-  assert.deepEqual(app.requests.filter(u => !u.startsWith(env.origin) && !SUPABASE(u)), []);
+  assert.deepEqual(app.requests.filter(u => !u.startsWith(env.origin)), []);
   await app.context.close();
 });
 
@@ -65,7 +52,7 @@ test('#16 dijital PDF ekstresi dış istek olmadan içe aktarılır (pdf.js depo
   await app.page.waitForFunction(() => statementRows.length === 3, null, { timeout: 20000 });
   assert.deepEqual(await app.page.evaluate(() => statementRows.map(r => r.amount)), [245.9, 89.5, 120]);
   assert.ok(app.requests.some(u => u.endsWith('/vendor/pdfjs/pdf.min.mjs')));
-  assert.deepEqual(app.requests.filter(u => !u.startsWith(env.origin) && !SUPABASE(u)), []);
+  assert.deepEqual(app.requests.filter(u => !u.startsWith(env.origin)), []);
   assert.ok(!app.requests.some(u => /tesseract/.test(u)), 'dijital PDF için OCR yüklenmemeli');
   await app.context.close();
 });
@@ -90,7 +77,7 @@ test('#16 taranmış PDF: OCR açılınca çekirdek ve Türkçe+İngilizce dil v
   assert.ok(rows.some(([n, a]) => /M[İI]GROS/i.test(n) && Math.abs(a - 245.9) < 0.01), JSON.stringify(rows) + ' / ' + await app.page.textContent('#statementStatus') + await app.page.textContent('#statementFallback'));
   for (const f of ['/vendor/tesseract/tesseract.min.js', '/vendor/tesseract/worker.min.js', '/vendor/tesseract/lang/tur.traineddata.gz', '/vendor/tesseract/lang/eng.traineddata.gz']) assert.ok(app.requests.some(u => u.endsWith(f)), f);
   assert.ok(app.requests.some(u => /\/vendor\/tesseract\/core\/tesseract-core-(simd-)?lstm\.wasm\.js$/.test(u)));
-  assert.deepEqual(app.requests.filter(u => !u.startsWith(env.origin) && !SUPABASE(u)), []);
+  assert.deepEqual(app.requests.filter(u => !u.startsWith(env.origin)), []);
   await app.context.close();
 });
 

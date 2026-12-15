@@ -29,7 +29,6 @@ test('tüm kayıtları sil sonrası ekstre koleksiyonu boş liste olur', async (
   const app = await openApp(env, { seed: { ...v2, statements: [{ id: 's1', cardId: 'c1', last4: '9876', source: 'manual' }] } });
   await app.page.waitForFunction(() => typeof dataReady !== 'undefined' && dataReady);
   assert.equal(await app.page.evaluate(() => data.statements.length), 1);
-  assert.equal(await app.page.evaluate(() => hasLocalRecords({ statements: [{ id: 'x' }] })), true);
   await app.page.evaluate(() => wipeAllData());
   assert.deepEqual((await app.stored()).statements, []);
   await app.context.close();

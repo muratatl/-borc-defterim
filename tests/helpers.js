@@ -1,6 +1,6 @@
 'use strict';
 // Uçtan uca testler için ortak yardımcılar: depo kökünü statik olarak sunar,
-// index.html'i gerçek Chromium'da açar. Dış ağ (Supabase/CDN) istekleri engellenir;
+// index.html'i gerçek Chromium'da açar. Dış ağ istekleri engellenir (uygulama hiç dış istek yapmamalı);
 // böylece testler çevrimdışı ve deterministik çalışır.
 const http = require('http');
 const fs = require('fs');

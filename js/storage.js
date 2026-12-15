@@ -102,7 +102,8 @@
   const prefs = {
     get(k, fallback = '') { try { const v = localStorage.getItem(k); return v === null ? fallback : v; } catch (_) { return fallback; } },
     set(k, v) { try { localStorage.setItem(k, String(v)); return true; } catch (_) { return false; } },
-    remove(k) { try { localStorage.removeItem(k); } catch (_) {} }
+    remove(k) { try { localStorage.removeItem(k); } catch (_) {} },
+    keys() { try { return Object.keys(localStorage); } catch (_) { return []; } }
   };
 
   const nowIso = () => new Date().toISOString();

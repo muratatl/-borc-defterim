@@ -1,5 +1,5 @@
 'use strict';
-const CACHE_NAME = 'borc-defterim-v8-shell-14';
+const CACHE_NAME = 'borc-defterim-v8-shell-15';
 // Depoya alınmış dış kütüphaneler (vendor/) ayrı ve kalıcı önbellekte: dosya yolları sürümle birlikte değişmediği için
 // kütüphane güncellenince VENDOR_CACHE adı artırılır. Uygulama güncellemelerinde silinmez.
 const VENDOR_CACHE = 'borc-defterim-vendor-1';
@@ -35,7 +35,7 @@ self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return; // Supabase istekleri doğrudan ağa gider.
+  if (url.origin !== self.location.origin) return; // Uygulama dış istek yapmaz; olası dış istekler önbelleğe alınmaz.
   if (url.pathname.includes('/vendor/')) {
     event.respondWith((async () => {
       const cache = await caches.open(VENDOR_CACHE);
