@@ -50,15 +50,27 @@ async function openApp(env, { seed = null, serviceWorkers = 'block', dialogs = [
   if (date) await page.clock.setFixedTime(new Date(date));
   if (seed) await context.addInitScript(([k, v]) => { if (!sessionStorage.getItem('__seeded')) { localStorage.setItem(k, v); sessionStorage.setItem('__seeded', '1'); } }, ['borcDefterim_v3', JSON.stringify(seed)]);
   await page.goto(env.origin + '/index.html');
-  await page.waitForFunction(() => typeof render === 'function');
-  return { page, context, errors, answers, dialogLog, stored: () => page.evaluate(() => JSON.parse(localStorage.getItem('borcDefterim_v3'))) };
+  await page.waitForFunction(() => window.__bdReady === true);
+  return { page, context, errors, answers, dialogLog, stored: () => readStored(page), idb: key => readIdb(page, key) };
 }
+
+// Uygulamanın kalıcı verisini doğrudan IndexedDB'den okur (bekleyen yazmalar bittikten sonra).
+async function readIdb(page, key) {
+  await page.evaluate(() => window.BDStore && BDStore.idle());
+  return page.evaluate(k => new Promise((resolve, reject) => {
+    const r = indexedDB.open('borc-defterim');
+    r.onsuccess = () => { const db = r.result; if (!db.objectStoreNames.contains('kv')) { db.close(); resolve(undefined); return; }
+      const g = db.transaction('kv').objectStore('kv').get(k); g.onsuccess = () => { db.close(); resolve(g.result); }; g.onerror = () => reject(g.error); };
+    r.onerror = () => reject(r.error);
+  }), key);
+}
+async function readStored(page) { const t = await readIdb(page, 'data'); return t === undefined ? null : JSON.parse(t); }
 
 function baseData(extra = {}) {
   return { debts: [], cards: [], payments: [], subscriptions: [], snapshots: [], expenses: [], settings: { r3: true, r1: true, r0: true, expenseLimits: {}, monthlyIncome: 0 }, ...extra };
 }
 
-module.exports = { launch, openApp, baseData, ROOT };
+module.exports = { launch, openApp, baseData, readIdb, readStored, ROOT };
 
 // Ödeme formunu açar, alanları doldurur ve kaydeder (#13 sonrası ödeme akışı).
 async function payViaForm(page, type, id, { amount, date, due, dueArg } = {}) {
