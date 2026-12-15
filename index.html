@@ -113,6 +113,7 @@ function pay(type,id){
  if(type!=='card'&&amount>outstanding){if(!confirm(`Girilen tutar açık bakiyeyi (${money(outstanding)}) aşıyor. Ödeme ${money(outstanding)} olarak kaydedilsin mi?`))return;amount=outstanding}
  amount=Math.round(amount*100)/100;
  const beforeStatus=r.status;
+ const math=type==='card'?cardPaymentMath(r,amount):null;
  const payment={id:crypto.randomUUID(),name:r.name,amount,date:dateStr(today()),type,note:'Ödeme kaydedildi',sourceId:r.id,balanceBefore:outstanding,balanceAfter:Math.max(0,Math.round((outstanding-amount)*100)/100)};
  if(type==='card'){
   payment.statementBefore=r.statementAmount==null?null:Math.max(0,Number(r.statementAmount)||0);
