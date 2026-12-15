@@ -28,7 +28,7 @@ test('#8 içe aktarmada aynı doğrulayıcı kullanılır; geçersizler atlanır
   const app = await openApp(env, { dialogs: [true] });
   const file = { debts: [good, bad], cards: [], payments: [] };
   await app.page.setInputFiles('#importFile', { name: 'yedek.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) });
-  await app.page.waitForFunction(() => data.debts.length === 1);
+  await app.page.waitForFunction(() => data.debts.length === 1 && /okunamadı/.test(document.getElementById('dataNotices').textContent));
   assert.match(await app.page.textContent('#dataNotices'), /1 kayıt okunamadı/);
   const dl = await downloadText(app.page, '#dataNotices [data-download="quarantine"]');
   assert.equal(JSON.parse(dl.text).records[0].record.id, 'd2');
