@@ -34,8 +34,8 @@ async function launch() {
 
 // Uygulamayı açar. seed verilirse sayfa yüklenmeden önce localStorage'a yazılır.
 // dialogs: prompt/confirm için sırayla verilecek yanıtlar (prompt'a string, confirm'e true/false).
-async function openApp(env, { seed = null, seedRaw = null, serviceWorkers = 'block', dialogs = [], date = null } = {}) {
-  const context = await env.browser.newContext({ serviceWorkers });
+async function openApp(env, { seed = null, seedRaw = null, serviceWorkers = 'block', dialogs = [], date = null, timezoneId = undefined } = {}) {
+  const context = await env.browser.newContext({ serviceWorkers, ...(timezoneId ? { timezoneId } : {}) });
   await context.route(url => !url.href.startsWith(env.origin), route => route.abort());
   const page = await context.newPage();
   const errors = [];
