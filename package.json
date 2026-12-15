@@ -3,7 +3,9 @@
   "private": true,
   "description": "Borç Defterim PWA – yalnızca test bağımlılıkları",
   "scripts": {
-    "test": "node feature-tests.js && node --test --test-concurrency=1 --test-reporter=spec tests/*.test.js"
+    "test": "node feature-tests.js && node --test --test-concurrency=1 --test-reporter=spec tests/*.test.js",
+    "csp": "node scripts/csp.js",
+    "csp:check": "node scripts/csp.js --check"
   },
   "devDependencies": {
     "playwright": "1.63.0"
