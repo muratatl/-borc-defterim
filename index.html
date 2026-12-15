@@ -171,6 +171,7 @@ function recordPayment(type,id,rawAmount,payDate,dueKeyArg){
  if(!Number.isFinite(amount)||amount<=0){toast('Geçerli bir tutar gir.');return false}
  const pd=/^\d{4}-\d{2}-\d{2}$/.test(String(payDate||''))?parseDate(payDate):null;
  if(!pd||Number.isNaN(pd.getTime())||dateStr(pd)!==payDate){toast('Geçerli bir ödeme tarihi seç.');return false}
+ if(payDate>dateStr(today())&&!confirm(`Bu tarih ileride, emin misin?\nÖdeme tarihi: ${fmtDate(payDate)}`))return false;
  if(type!=='card'&&!openEnded&&amount>outstanding){if(!confirm(`Girilen tutar açık bakiyeyi (${money(outstanding)}) aşıyor. Ödeme ${money(outstanding)} olarak kaydedilsin mi?`))return false;amount=outstanding}
  amount=Math.round(amount*100)/100;
  const beforeStatus=r.status;

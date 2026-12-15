@@ -49,3 +49,22 @@ test('kart ödemesinde de tarih seçilebilir', async () => {
   assert.deepEqual([s.payments[0].date, s.cards[0].amount], ['2026-12-08', 4000]);
   await app.context.close();
 });
+
+test('gelecek tarihli ödemede uyarı çıkar; vazgeçilirse kaydedilmez, form açık kalır', async () => {
+  const app = await openApp(env, { date: DEC10, seed: baseData({ debts: [loan] }), dialogs: [false] });
+  await payViaForm(app.page, 'debt', 'd1', { amount: '1000', date: '2026-12-20' });
+  assert.ok(app.dialogLog.some(m => m.includes('Bu tarih ileride, emin misin?')), JSON.stringify(app.dialogLog));
+  assert.equal((await app.stored()).payments.length, 0);
+  assert.equal(await app.page.isVisible('#modal.show'), true);
+  await app.context.close();
+});
+
+test('gelecek tarihli ödeme onaylanırsa kaydedilir; bugünkü tarih uyarı vermez', async () => {
+  const app = await openApp(env, { date: DEC10, seed: baseData({ debts: [loan] }), dialogs: [true] });
+  await payViaForm(app.page, 'debt', 'd1', { amount: '1000', date: '2026-12-20' });
+  assert.equal((await app.stored()).payments[0].date, '2026-12-20');
+  await payViaForm(app.page, 'debt', 'd1', { amount: '1000', date: '2026-12-10' });
+  assert.equal(app.dialogLog.length, 1);
+  assert.equal((await app.stored()).payments.length, 2);
+  await app.context.close();
+});

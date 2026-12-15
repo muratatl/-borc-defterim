@@ -41,7 +41,9 @@ async function openApp(env, { seed = null, serviceWorkers = 'block', dialogs = [
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   const answers = [...dialogs];
+  const dialogLog = [];
   page.on('dialog', d => {
+    dialogLog.push(d.message());
     const a = answers.length ? answers.shift() : (d.type() === 'prompt' ? null : true);
     if (a === false || a === null) d.dismiss(); else d.accept(typeof a === 'string' ? a : undefined);
   });
@@ -49,7 +51,7 @@ async function openApp(env, { seed = null, serviceWorkers = 'block', dialogs = [
   if (seed) await context.addInitScript(([k, v]) => { if (!sessionStorage.getItem('__seeded')) { localStorage.setItem(k, v); sessionStorage.setItem('__seeded', '1'); } }, ['borcDefterim_v3', JSON.stringify(seed)]);
   await page.goto(env.origin + '/index.html');
   await page.waitForFunction(() => typeof render === 'function');
-  return { page, context, errors, answers, stored: () => page.evaluate(() => JSON.parse(localStorage.getItem('borcDefterim_v3'))) };
+  return { page, context, errors, answers, dialogLog, stored: () => page.evaluate(() => JSON.parse(localStorage.getItem('borcDefterim_v3'))) };
 }
 
 function baseData(extra = {}) {
