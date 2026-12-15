@@ -77,7 +77,14 @@ Bulut yedekleme (Supabase) Tur 5'te tamamen kaldırıldı: giriş/kayıt arayüz
 
 - Ana yol elle giriştir: ekstre başlığı (kart, banka, son 4 hane, hesap kesim tarihi, son ödeme tarihi, ekstre toplamı, asgari ödeme) ve kalemler (tarih, açıklama, tutar, Harcama/İade, kategori, isteğe bağlı taksit). Kalemlerin net toplamı ekstre toplamından farklıysa "Fark: X TL" uyarısı çıkar; kaydetmeyi engellemez.
 - Dosyadan okuma: CSV, Excel (XLS/XLSX), PDF (metin katmanı) ve OCR ile taranmış PDF/görsel (Beta). Şifreli PDF'te şifre sorulur; şifre yalnızca okuma süresince bellekte tutulur, saklanmaz. Okunan satırlar önizlemede düzeltilir, silinir ve onaylanmadan kaydedilmez. Aynı kalem ikinci kez eklenmez.
-- Ayrıştırıcı mimarisi `js/parsers/`: `common.js` (Türkçe tarih/tutar/taksit/kuruş yardımcıları, banka modülü kaydı), `generic.js` (bankadan bağımsız okuma + güven göstergesi), `input.js` (dosya okuma). Banka modülü yalnızca gerçek ekstre örneğiyle doğrulanabilen bankalar için yazılır; şu an doğrulanmış modül yoktur, tüm ekstreler "genel okuma (kontrol et)" ile okunur.
+- Ayrıştırıcı mimarisi `js/parsers/`: `common.js` (Türkçe tarih/tutar/taksit/kuruş yardımcıları, banka modülü kaydı), `generic.js` (bankadan bağımsız okuma + güven göstergesi), `input.js` (dosya okuma). Banka modülü yalnızca genel okumanın başaramadığı ve gerçek örnekle doğrulanabilen düzenler için yazılır; şu an gerek kalmamıştır.
+- Genel okuma, Türk ekstrelerinin ortak düzenlerini tanır:
+  - Tablo başlığına göre tutar sütununun yeri ("TUTAR · KALAN TAKSİT · PUAN" ise ilk tutar, "… İŞLEM TUTARI" sonda ise son tutar).
+  - Önde "+" ve sonda "(-)" alacak işareti; "Önceki Dönem/Hesap Bakiyesi/Borcu" devreden bakiye.
+  - Yapışık alanlar ("394.04394.04x8"), parantez içindeki asıl işlem tutarı ve puan bölümleri (ParaPuan/Worldpuan) atlanır.
+  - Yazı tipi kodlaması bozuk (EBCDIC) PDF metni OCR'sız çözülür; OCR çıktısındaki satır başı gürültüsü temizlenir.
+  - Kullanıcının 6 gerçek ekstresinde (5 banka; 2'si OCR) ekstre toplamı kuruşu kuruşuna tuttu. Bu dosyalar depoda yoktur; depodaki testler aynı düzenleri taklit eden sentetik verilerdir.
+- Tanınmayan düzende uygulama satırları yine okumaya çalışır; toplam tutmazsa "kontrol et" uyarısı verir ve onaysız kaydetmez.
 - Ekstre içeriği hiçbir sunucuya gönderilmez, saklanmaz (yalnızca kaydettiğin kalemler) ve konsola yazılmaz.
 - İadeler pozitif tutar ve `refund: true` ile saklanır; aylık toplam, kategori dağılımı ve bütçe limitlerinden düşülür.
 - Kartlarda artık yalnızca son 4 hane (`last4`) saklanır; eski verilerdeki tam kart numarası şema 3 göçünde silinir.

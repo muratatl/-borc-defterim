@@ -1,5 +1,5 @@
 'use strict';
-const CACHE_NAME = 'borc-defterim-v8-shell-16';
+const CACHE_NAME = 'borc-defterim-v8-shell-17';
 // Depoya alınmış dış kütüphaneler (vendor/) ayrı ve kalıcı önbellekte: dosya yolları sürümle birlikte değişmediği için
 // kütüphane güncellenince VENDOR_CACHE adı artırılır. Uygulama güncellemelerinde silinmez.
 const VENDOR_CACHE = 'borc-defterim-vendor-1';

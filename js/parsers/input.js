@@ -135,6 +135,8 @@
       try {
         const lines = await pdfLines(pdf);
         let text = lines.join('\n');
+        // Yazı tipi kodlaması bozuk (EBCDIC) metin katmanı: OCR'a gerek kalmadan çözülür.
+        if (P.looksEbcdic(text)) text = P.decodeEbcdic(text);
         if (P.isGarbled(text)) {
           if (!opts.ocr) fail('scanned-needs-ocr');
           const sources = []; for (let p = 1; p <= pdf.numPages; p++) sources.push(pdfPageCanvas(pdf, p));

@@ -12,12 +12,12 @@
 
   // Özet satırları işlem değildir; devreden bakiye ayrıca not edilir.
   // (Eşleştirme P.fold ile ASCII küçük harfe katlanmış metinde yapılır.)
-  const SUMMARY_RE = /^(?:onceki\s*donem(?:\s*borcu)?|devreden\s*(?:bakiye|borc)|onceki\s*bakiye|toplam\b|ara\s*toplam|donem\s*borcu|ekstre\s*borcu|asgari|son\s*odeme|hesap\s*kesim)/;
-  const PREVIOUS_RE = /^(?:onceki\s*donem(?:\s*borcu)?|devreden\s*(?:bakiye|borc)|onceki\s*bakiye)/;
+  const SUMMARY_RE = /^(?:onceki\s*donem(?:\s*borcu)?|devreden\s*(?:bakiye|borc)|onceki\s*bakiye|onceki\s*hesap|toplam\b(?!\s*(?:donem\s*)?faiz)|ara\s*toplam|donem\s*borcu|ekstre\s*borcu|asgari|son\s*odeme|hesap\s*kesim)/;
+  const PREVIOUS_RE = /^(?:onceki\s*donem(?:\s*borcu)?|devreden\s*(?:bakiye|borc)|onceki\s*bakiye|onceki\s*hesap)/;
   const SUMMARY = { test: s => SUMMARY_RE.test(P.fold(s)) }, PREVIOUS = { test: s => PREVIOUS_RE.test(P.fold(s)) };
-  const PREVIOUS_LABEL = /(?:[ÖO]nceki\s*D[öo]nem\s*(?:Borcu|Bakiyesi)|Devreden\s*(?:Bakiye|Bor[çc]))\s*[:：]?\s*/i;
+  const PREVIOUS_LABEL = /(?:[ÖO]nceki\s*(?:D[öo]nem|Hesap)\s*(?:Hesap\s*[ÖO]zeti\s*|Ekstre\s*)?(?:Borcu|Bakiyesi|Bakiyeniz)|Devreden\s*(?:Bakiye|Bor[çc]))\s*[:：]?\s*/i;
   // Tutar belirteci: ondalıklı (1.234,56 / 1234,56 / 1,234.56), isteğe bağlı işaret, para birimi ve sonda +/-.
-  const AMOUNT_RE = /(?:^|\s)(\(?[-+−]?\s*(?:₺\s*)?(?:\d{1,3}(?:\.\d{3})+,\d{2}|\d+,\d{2}|\d{1,3}(?:,\d{3})+\.\d{2}|\d+\.\d{2})\)?(?:\s*(?:TL|TRY|₺))?(?:\s*[-+](?=\s|$))?)(?=\s|$)/g;
+  const AMOUNT_RE = /(?:^|\s)(\(?[-+−]?\s*(?:₺\s*)?(?:\d{1,3}(?:\.\d{3})+,\d{2}|\d+,\d{2}|\d{1,3}(?:,\d{3})+\.\d{2}|\d+\.\d{2})\)?(?:\s*(?:TL|TRY|₺))?(?:\s*[-+](?=\s|$)|\([-+]\))?)(?=\s|$)/g;
   const OCR_AMOUNT_RE = /(?:^|\s)([-+]?\s*(?:\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,3})?|\d+[.,]\d{2,}|\d{4,})(?:\s*\+)?(?:\s*TL)?)(?=\s|$)/g;
 
   // OCR, ondalık ayırıcıyı kaçırabilir: "24590" -> 245,90 (eski Ekstre Laboratuvarı davranışı korunur).
@@ -35,6 +35,47 @@
     return Number.isFinite(v) && v > 0 ? { value: v, sign: credit ? 'credit' : 'debit' } : null;
   }
 
+
+  // Tablo başlığından tutar sütununun yeri: "TUTAR … KALAN/TAKSİT/PUAN" ise işlem tutarı satırdaki İLK tutardır,
+  // "KALAN … BONUS … İŞLEM TUTARI" ise SON tutardır. Başlık yoksa son tutar (eski davranış).
+  function amountColumnOrder(lines) {
+    for (const l of lines) {
+      const f = P.fold(l);
+      if (!/tutar/.test(f) || !/kalan|taksit|puan|bonus/.test(f) || /\d[.,]\d{2}/.test(f)) continue;
+      const tutar = f.search(/(?<!kalan\s)tutar/), other = f.search(/kalan|taksit|puan|bonus/);
+      return tutar >= 0 && tutar < other ? 'first' : 'last';
+    }
+    return 'last';
+  }
+  // "394.04394.04x8" gibi yapışık tutarları ayırır (yalnızca iki ondalıklı tutarın hemen ardından yine tutar geliyorsa).
+  // Rakam dizisi tek başına geçerli bir tutarsa ya da tamamı geçerli tutarlara bölünemiyorsa (ör. tarih) dokunulmaz.
+  const ONE_AMOUNT = /^(?:\d{1,3}(?:\.\d{3})*,\d{2}|\d{1,3}(?:,\d{3})*\.\d{2}|\d+[.,]\d{2}|\d{1,3}(?:[.,]\d{3})+|\d+)$/;
+  const AMOUNT_PREFIXES = [/^\d{1,3}(?:,\d{3})*\.\d{2}/, /^\d{1,3}(?:\.\d{3})*,\d{2}/, /^\d+[.,]\d{2}/];
+  // Dizinin tamamını geçerli tutarlara bölen ilk yolu bulur (uzun önekler önce; "8,283.658,283.65" -> 8,283.65 + 8,283.65).
+  function decompose(rest) {
+    if (!rest) return [];
+    const cands = [...new Set(AMOUNT_PREFIXES.map(re => (rest.match(re) || [''])[0]).filter(Boolean))].sort((x, y) => y.length - x.length);
+    for (const c of cands) { const tail = decompose(rest.slice(c.length)); if (tail) return [c, ...tail]; }
+    return null;
+  }
+  function splitGlued(s) {
+    return s.replace(/\d[\d.,]*\d/g, run => {
+      if (ONE_AMOUNT.test(run)) return run;
+      const parts = decompose(run);
+      return parts && parts.length > 1 ? parts.join(' ') : run;
+    });
+  }
+  // Açıklama içindeki asıl işlem tutarı "(1.120,05 TL)" tutar sayılmaz (satır sonundaki parantezli alacak tutarına dokunulmaz).
+  const maskParenAmounts = s => s.replace(/\(\s*[\d.,]+\s*(?:TL|TRY)\s*\)(?=\s*\S)/gi, m => ' '.repeat(m.length));
+  // Puan bölümleri (ParaPuan/Worldpuan/Bonus işlemleri) para hareketi değildir.
+  const POINTS_START = /^(?:para\s*puan|world\s*puan|maxi\s*puan|bonus|chip-?para|puan)\b.*(?:islem|detay)/;
+  const POINTS_END = /^(?:genel\s*toplam|asil\s*kart|ek\s*kart|hesap\s*ozet)/;
+  // Tarihten hemen sonra gelen yyyymmdd (valör) tarihi: "20261118Ornek" -> "Ornek".
+  function stripCompactDate(rest) {
+    const m = rest.match(/^(\d{4})(\d{2})(\d{2})(?!\d)\s*/);
+    return m && P.parseDate(`${m[1]}-${m[2]}-${m[3]}`) ? rest.slice(m[0].length) : rest;
+  }
+
   function makeRow(date, description, amount, raw, installment) {
     const desc = String(description).replace(/\s+/g, ' ').trim();
     return { date, description: desc, amount: amount.value, sign: amount.sign, kind: classify(desc, amount.sign), installment: installment || parseInstallment(desc), raw: String(raw) };
@@ -44,15 +85,16 @@
   function parseLines(lines, opts = {}) {
     const header = opts.header || extractHeader(lines.join('\n'));
     const refDate = header.cutDate || opts.refDate || '';
+    const order = amountColumnOrder(lines);
     const debitColumnFirst = /Bor[çc]\s*Tutar[ıi]/i.test(opts.fullText || '') && !/[İI]şlem\s*Tutar[ıi]/i.test(opts.fullText || '');
     const rows = [], unparsed = [];
     let previousBalance = null, pending = null;
     const flushPending = () => { if (pending) { unparsed.push(pending.raw); pending = null; } };
     const tryAmount = (rest) => {
       const re = opts.ocr ? OCR_AMOUNT_RE : AMOUNT_RE;
-      const ms = [...rest.matchAll(re)].map(m => ({ text: m[1], index: m.index + m[0].indexOf(m[1]) }));
+      const ms = [...maskParenAmounts(rest).matchAll(re)].map(m => ({ text: m[1], index: m.index + m[0].indexOf(m[1]) }));
       if (!ms.length) return null;
-      let chosen = ms[ms.length - 1];
+      let chosen = order === 'first' ? ms[0] : ms[ms.length - 1];
       if (debitColumnFirst) {
         const inst = rest.match(/\b\d{1,2}\s*[/.-]\s*\d{1,2}\s*\.?\s*taksit\b|\b\d{1,2}\s*\.\s*tk\b/i);
         if (inst) chosen = ms.find(m => m.index >= inst.index + inst[0].length) || chosen;
@@ -60,9 +102,15 @@
       const amount = opts.ocr ? ocrAmount(chosen.text) : parseAmount(chosen.text);
       return amount ? { amount, description: rest.slice(0, chosen.index).trim() } : null;
     };
+    let inPoints = false;
     for (const original of lines) {
-      const line = String(original ?? '').replace(/\s+/g, ' ').trim();
+      let line = splitGlued(String(original ?? '').replace(/\s+/g, ' ').trim());
       if (!line) continue;
+      const folded = P.fold(line);
+      if (inPoints) { if (POINTS_END.test(folded)) inPoints = false; else continue; }
+      if (POINTS_START.test(folded) && !matchDateAt(line, { refDate })) { flushPending(); inPoints = true; continue; }
+      // OCR: tarihten önce 1–3 karakterlik gürültü ("ba 20/10/2026 …").
+      if (opts.ocr && !matchDateAt(line, { refDate })) { const g = line.match(/^[^\d\s]{1,3}\s+(?=\d{1,2}[./-]\d{1,2}[./-]\d{2,4})/); if (g) line = line.slice(g[0].length); }
       const d = matchDateAt(line, { refDate });
       if (!d) {
         // Önceki tarihli satırın tutarı bir alt satırdaysa birleştir (çok satırlı açıklama).
@@ -78,18 +126,23 @@
       let rest = line.slice(d.length).trim();
       const second = matchDateAt(rest, { refDate }); // işlem + valör tarihi
       if (second && second.iso) rest = rest.slice(second.length).trim();
+      rest = stripCompactDate(rest);
+      // Düz yazı içindeki tarih ("23/11/2026 tarihinde … düşülecektir"): işlem değildir.
+      if (/^[a-zçğıöşü]/.test(rest) && !tryAmount(rest)) continue;
       if (SUMMARY.test(rest)) {
         if (PREVIOUS.test(rest)) { const a = tryAmount(rest); if (a) previousBalance = a.amount.sign === 'credit' ? -a.amount.value : a.amount.value; }
         continue;
       }
-      if (!d.iso) { unparsed.push(line); continue; }
+      // Geçersiz tarih: yalnızca sayılardan oluşan özet satırı ("0.00 2,797.79 …") işlem değildir.
+      if (!d.iso) { if (/[A-Za-zÇĞİÖŞÜçğıöşü]/.test(line.replace(/\b(?:TL|TRY)\b/g, ''))) unparsed.push(line); continue; }
       const a = tryAmount(rest);
       if (!a || !a.description) { if (rest && !a) pending = { date: d.iso, desc: rest, raw: line }; else unparsed.push(line); continue; }
       rows.push(makeRow(d.iso, a.description, a.amount, line));
     }
     flushPending();
     if (previousBalance === null && opts.fullText) {
-      const m = opts.fullText.match(PREVIOUS_LABEL);
+      const ft = opts.fullText.replace(/İ/g, 'I').replace(/ı/g, 'i'); // aynı uzunluk: büyük harfli "ÖNCEKİ" de eşleşsin
+      const m = ft.match(PREVIOUS_LABEL);
       if (m) { const a = parseAmount((opts.fullText.slice(m.index + m[0].length).match(P.AMOUNT_TOKEN) || [''])[0]); if (a) previousBalance = a.sign === 'credit' ? -a.value : a.value; }
     }
     return { header: { ...header, previousBalance }, rows, unparsed };
@@ -161,7 +214,8 @@
     let outOfPeriod = 0;
     if (header.cutDate) {
       const cut = Date.parse(header.cutDate + 'T00:00:00Z');
-      outOfPeriod = rows.filter(r => { const t = Date.parse(r.date + 'T00:00:00Z'); return t > cut + 3 * 864e5 || t < cut - 75 * 864e5; }).length;
+      // Taksit satırları ilk alışveriş tarihini taşır; eski tarih normaldir.
+      outOfPeriod = rows.filter(r => !r.installment).filter(r => { const t = Date.parse(r.date + 'T00:00:00Z'); return t > cut + 3 * 864e5 || t < cut - 75 * 864e5; }).length;
       if (outOfPeriod) reasons.push(`${outOfPeriod} satırın tarihi ekstre dönemi dışında`);
     }
     const seen = rows.length + unparsed.length;
@@ -176,6 +230,7 @@
 
   // Giriş noktası: önce metinden tanınan banka modülü, başarısızsa genel okuma.
   function parseStatement(input = {}, opts = {}) {
+    opts = { ocr: input.ocr === true, ...opts }; // OCR çıktısı gürültülüdür: OCR kuralları girdiye göre açılır
     const text = input.text != null ? String(input.text) : (input.matrix || []).map(r => (r || []).join(' ')).join('\n');
     for (const mod of P.banks) {
       let ok = false;
