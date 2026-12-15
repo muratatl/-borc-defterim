@@ -113,7 +113,7 @@
     return { data: v.data, invalid: v.invalid, migration: { from: m.from, to: m.to, report: m.report } };
   }
 
-  let adapter = null, knownRev = 0, queue = Promise.resolve(), readOnly = false, channel = null;
+  let snapSeq = 0, adapter = null, knownRev = 0, queue = Promise.resolve(), readOnly = false, channel = null;
   const tabId = Math.random().toString(36).slice(2);
   const listeners = [];
 
@@ -214,7 +214,7 @@
 
   // Anlık görüntü: verinin o anki kopyası. Son MAX_SNAPSHOTS tanesi dönüşümlü saklanır.
   async function snapshot(data, reason) {
-    const at = nowIso(), id = SNAP_PREFIX + at;
+    const at = nowIso(), id = SNAP_PREFIX + at + '-' + (++snapSeq).toString(36) + Math.random().toString(36).slice(2, 6); // saat sabit/aynı olsa da çakışmaz
     const body = JSON.stringify({ id, at, reason, schemaVersion: S.SCHEMA_VERSION, data: JSON.stringify(data) });
     knownRev = await adapter.put({ [id]: body }, { expectRev: knownRev });
     const keys = (await adapter.list(SNAP_PREFIX)).sort();
