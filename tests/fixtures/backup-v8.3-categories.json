@@ -1,0 +1,16 @@
+{
+  "debts": [],
+  "cards": [],
+  "payments": [],
+  "snapshots": [ { "month": "2026-10", "total": 12000 } ],
+  "subscriptions": [
+    { "id": "s1", "name": "Müzik", "amount": 60, "frequency": "monthly", "nextDate": "2027-01-05", "category": "Eğlence", "status": "active" }
+  ],
+  "expenses": [
+    { "id": "e1", "name": "Market", "amount": 420.5, "category": "Yemek", "date": "2026-11-02", "method": "Kart" },
+    { "id": "e2", "name": "Elektrik", "amount": 610, "category": "Ev", "date": "2026-11-08" },
+    { "id": "e3", "name": "Kitap", "amount": 180, "category": "Alışveriş", "date": "2026-11-15" },
+    { "id": "e4", "name": "Kuaför", "amount": 300, "category": "Kişisel", "date": "2026-11-20" }
+  ],
+  "settings": { "r3": true, "r1": false, "r0": true, "monthlyIncome": 40000, "expenseLimits": { "Yemek": 5000, "Kişisel": 800, "Kişisel bakım": 200 } }
+}
