@@ -29,6 +29,9 @@ const SUCCESS = /eklendi|güncellendi|duraklatıldı|aktif|iptal edildi|silindi|
 
 const actions = {
   'abonelik duraklat': () => toggleSub('s1'),
+  // #28 abonelik ekleme/düzenleme artık form ile
+  'abonelik ekle (form)': () => { addSubscription(); const f = document.getElementById('recordForm').elements; f.namedItem('name').value = 'Video'; f.namedItem('amount').value = '99'; f.namedItem('nextDate').value = '2027-01-01'; document.getElementById('recordForm').requestSubmit(); },
+  'abonelik düzenle (form)': () => { editSubscription('s1'); document.getElementById('recordForm').elements.namedItem('amount').value = '75,50'; document.getElementById('recordForm').requestSubmit(); },
   'abonelik iptal': () => cancelSubscription('s1'),
   'abonelik sil': () => removeSub('s1'),
   'harcama sil': () => deleteExpense('e1'),
@@ -57,7 +60,6 @@ for (const [label, fn] of Object.entries(actions)) {
 }
 
 for (const [label, fn, dialogs] of [
-  ['abonelik ekle', () => addSubscription(), ['Video', '99', 'monthly', '2027-01-01', 'Video']],
   ['bütçe limiti koy', () => setExpenseLimit(), ['Ulaşım', '3000']]
 ]) {
   test(`yazma başarısızsa "${label}" (soru akışı) başarı mesajı göstermez`, async () => {
