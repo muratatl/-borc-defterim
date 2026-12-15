@@ -89,3 +89,11 @@ Bulut yedekleme (Supabase) Tur 5'te tamamen kaldırıldı: giriş/kayıt arayüz
 - İadeler pozitif tutar ve `refund: true` ile saklanır; aylık toplam, kategori dağılımı ve bütçe limitlerinden düşülür.
 - Kartlarda artık yalnızca son 4 hane (`last4`) saklanır; eski verilerdeki tam kart numarası şema 3 göçünde silinir.
 - Gerçek ekstrelerle test: dosyaları `tests/private-fixtures/` klasörüne koy (git dışında, commit edilmez). İsteğe bağlı `<dosya>.expected.json` ile satır sayısı ve toplamlar doğrulanır; klasör yoksa bu testler "atlandı" olarak raporlanır.
+
+## Hatırlatmalar (Tur 6)
+
+- Ayarlar → Hatırlatma ayarları: ne kadar önce (3 gün, 1 gün, vade günü), saat (varsayılan 09:00), türler (borç/taksit, kart son ödeme, abonelik yenileme, gecikmiş ödeme) ve "Bildirimde tutarı gösterme" (varsayılan açık: kilit ekranında ve takvim alarmında tutar görünmez). Süreler `settings.r3/r1/r0`, diğerleri `settings.reminders` içinde saklanır ve yedeğe dahildir.
+- Planlayıcı `js/reminders.js` saf ve deterministiktir: İstanbul takvim günüyle çalışır, iş günü/tatil kaydırması sonrası gerçek vade gününü esas alır, ödenmiş vadeleri ve geçmişte kalan zamanları atlar, gecikmiş borç/kart ödemeleri için vadeden 1 ve 3 gün sonra birer kez hatırlatır, varsayılan 45 gün ve en çok 60 hatırlatma üretir (fazlasında en yakınlar kalır).
+- Bildirim servisi `js/notify.js` (adapter: `schedule`, `cancelAll`, `getPermission`, `requestPermission`). Web/PWA'da yerel bildirim yoktur; ekranda "Bildirimler yalnızca mobil uygulamada. Şimdilik takvime ekleyebilirsin." yazar. Mobil uygulama kendi adapter'ını `window.BDNotifyAdapter` olarak verecek. Bildirim izni yalnızca kullanıcı "Telefon bildirimleri"ni açınca istenir; açıkken uygulama açılışında ve her kayıt/ayar değişikliğinde önce tüm hatırlatmalar iptal edilip yeniden planlanır. "Açık" bilgisi yalnızca bu cihazda (`bd_notify_enabled`) tutulur.
+- ICS takvim dosyasındaki her ödeme etkinliğinde seçili sürelere ve saate göre alarm (VALARM) vardır; iPhone Takvim bu alarmlarla hatırlatır. Tutarı gösterme kapalıysa açıklama ve alarm metninde tutar yoktur.
+- Service worker ağ öncelikli isteklerde 3,5 sn bekler; ağ yanıt vermezse önbellekteki kopyayı kullanır. Önbellek sürümü `v8-shell-19`.
