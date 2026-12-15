@@ -29,6 +29,7 @@ const mine = baseData({ debts: [{ id: 'd1', name: 'Kredi', category: 'Kredi', am
 
 test('#11 dışa aktarılan yedek app, schemaVersion ve exportedAt içerir ve doğrulayıcıdan hatasız geçer', async () => {
   const app = await openApp(env, { seed: mine });
+  await app.page.evaluate(() => switchTab('data'));
   const { name, text } = await downloadText(app.page, '#exportBtn');
   assert.match(name, /^borc-defterim-yedek-\d{4}-\d{2}-\d{2}\.json$/);
   const file = JSON.parse(text);
@@ -44,6 +45,7 @@ test('#11 dışa aktarılan yedek app, schemaVersion ve exportedAt içerir ve do
 
 test('#11 dışa aktarılan yedek geri içe aktarılınca aynı veri elde edilir', async () => {
   const app = await openApp(env, { seed: mine, dialogs: [true] });
+  await app.page.evaluate(() => switchTab('data'));
   const { text } = await downloadText(app.page, '#exportBtn');
   await app.page.evaluate(() => { data.debts = []; data.expenses = []; return save(); });
   await app.page.setInputFiles('#importFile', { name: 'yedek.json', mimeType: 'application/json', buffer: Buffer.from(text) });

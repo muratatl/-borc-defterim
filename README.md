@@ -1,4 +1,6 @@
-# Borç Defterim V8
+# Borç Defterim
+
+Sürüm etiketi tek yerde tutulur: `js/version.js` (`BD_VERSION`). Başlık, üst bilgi ve takvim dışa aktarımı buradan okur.
 
 ## GitHub Pages dağıtımı
 
@@ -20,14 +22,13 @@ Dosyaların aynı dizin yapısında bulunması gerekir. GitHub Pages HTTPS üzer
 
 ## Çevrimdışı kullanım sınırı
 
-Service worker uygulama giriş sayfasını, manifesti ve ikonları önbelleğe alır. Daha önce çevrimiçi açılmış uygulama kabuğu internet yokken yeniden açılabilir. Cihazdaki yerel kayıtlar uygulama içinde kullanılmaya devam eder. Supabase oturum açma, hesap doğrulama ve bulut yedekleme internet gerektirir. Ekstre PDF/Excel analizinde kullanılan PDF.js, SheetJS ve OCR (Tesseract.js + tur/eng dil verisi) ilk kullanımda CDN üzerinden indirilir; dosyanın metin çıkarma/OCR işlemi tarayıcıda cihaz üzerinde yapılır ve ekstre dosyası analiz için uygulama sunucusuna yüklenmez. Bu nedenle OCR kütüphaneleri ve dil verisi daha önce indirilmemişse ilk analiz internet bağlantısı ister; tam çevrimdışı ilk kullanım bu sürümde garanti edilmez.
+Service worker uygulama giriş sayfasını, manifesti ve ikonları önbelleğe alır. Daha önce çevrimiçi açılmış uygulama kabuğu internet yokken yeniden açılabilir. Cihazdaki yerel kayıtlar uygulama içinde kullanılmaya devam eder. Uygulama hiçbir sunucuya veri göndermez; tüm kayıtlar yalnızca cihazda (IndexedDB) tutulur. Ekstre okumada kullanılan SheetJS, PDF.js ve OCR (Tesseract.js + tur/eng dil verisi) depodaki `vendor/` klasöründen yüklenir; hiçbir CDN'e istek gitmez. Excel ve PDF okuyucular kurulumda önbelleğe alınır; OCR dosyaları (~13 MB) yalnızca OCR ilk kez kullanıldığında önbelleğe girer. Sürümler ve lisanslar: `vendor/README.md`.
 
-Uygulama kabuğu veya çevrimdışı kaynaklar değiştiğinde `sw.js` içindeki `CACHE_NAME` sürümünü artırın. Yeni service worker kurulduğunda eski Borç Defterim V8 önbelleği otomatik temizlenir; diğer sitelerin önbelleklerine dokunulmaz.
+Uygulama kabuğu veya çevrimdışı kaynaklar değiştiğinde `sw.js` içindeki `CACHE_NAME` sürümünü artırın. Yeni service worker kurulduğunda eski Borç Defterim önbelleği otomatik temizlenir; diğer sitelerin önbelleklerine dokunulmaz.
 
 ## Güvenlik notu
 
-Ön yüz içinde yalnızca Supabase publishable/anon anahtarı bulunmalıdır. Service role anahtarı istemci dosyalarına eklenmemelidir. `borc_defterim_backup` tablosunda kullanıcı kimliği bazlı RLS politikaları ayrıca etkinleştirilmeli ve gerçek iki ayrı hesapla doğrulanmalıdır. Bu paketleme aşamasındaki testler gerçek Supabase RLS doğrulamasının yerine geçmez.
-
+Bulut yedekleme (Supabase) Tur 5'te tamamen kaldırıldı: giriş/kayıt arayüzü, senkronizasyon, bulut kütüphanesi ve CSP izinleri yok. CSP `connect-src 'self'`; uygulama hiçbir dış alan adına istek göndermez (testle doğrulanır). Eski sürümden kalan bulut oturum anahtarı açılışta cihazdan silinir. Verilerin yedeği için düzenli olarak JSON yedeği indir.
 
 ## V8.1 – Takvim ve borç dağılımı
 - Takvimde gün seçimi: seçilen tarihin ödemeleri, hatırlatmaları ve günlük ödeme toplamı gösterilir. Kart kesim/son ödeme hatırlatmaları tutarı bilinmediği için günlük ödeme toplamına katılmaz.
@@ -57,7 +58,7 @@ Uygulama kabuğu veya çevrimdışı kaynaklar değiştiğinde `sw.js` içindeki
 - Kart ödemesinde girilen gerçek tutar kaydedilir; ödeme tutarı ekstre borcunu aşsa bile toplam kullanılan bakiyeden düşülür. Kullanılabilir limit, ödeme tutarı kadar artırılır ve kart limitiyle sınırlandırılır.
 - Ekstre borcu ayrı azaltılır; toplam kullanım sıfırlanmadıkça kartın tamamı ödenmiş sayılmaz. Kullanılan bakiyeyi aşan ödeme ayrıca `creditBalance` olarak izlenir.
 - Son kart ödemesi düzenlenirken ödeme farkı kullanılabilir limite uygulanır; ödeme silinirken önceki kullanılabilir limit geri yüklenir.
-- Kart hesabı için 30 ek aritmetik kontrol dahil toplam 42 test çalıştırıldı. Bunlar yardımcı fonksiyon ve mevcut özellik testleridir; gerçek iPhone arayüz testi, canlı banka ekstresiyle uçtan uca test ve Supabase senkronizasyon testi değildir.
+- Kart hesabı için 30 ek aritmetik kontrol dahil toplam 42 test çalıştırıldı. Bunlar yardımcı fonksiyon ve mevcut özellik testleridir; gerçek iPhone arayüz testi, canlı banka ekstresiyle uçtan uca test ve bulut senkronizasyon testi (o sürümde) değildir.
 - Service worker önbellek sürümü `v8-shell-8` olarak artırıldı.
 
 
@@ -68,5 +69,23 @@ Uygulama kabuğu veya çevrimdışı kaynaklar değiştiğinde `sw.js` içindeki
 - Abonelikler aylık ortalama maliyet olarak değil, gerçek ödeme döngülerine göre seçilen ayın vadesine dahil edilir. Gelir-bütçe görünümünde ise aktif aboneliklerin aylık karşılığı ayrı gösterilmeye devam eder.
 - Kart ekstresi dönem anahtarı olmayan eski kayıtlar tahmini olarak bir aya bağlanmaz; dönem eşleştirme uyarısı gösterilir. Ekstre Laboratuvarı kesim tarihini okuyabildiğinde `statementPeriodKey`, dönem tutarı ve son ödeme tarihi karta yazılır; kart ödemeleri de bu dönem anahtarını taşır.
 - Hesaplamalar cihazda, yerel veriler üzerinden yapılır. Eski yedeklerde yeni alanların bulunması zorunlu değildir.
-- Otomatik test paketi V8.5 aylık özet senaryolarıyla genişletildi; toplam 51/51 kontrol başarılı. Bu testler birim/aritmetik kontrolleridir; gerçek iPhone tarayıcısı, Supabase canlı senkronizasyonu ve takvim uygulaması testi değildir.
+- Otomatik test paketi V8.5 aylık özet senaryolarıyla genişletildi; toplam 51/51 kontrol başarılı. Bu testler birim/aritmetik kontrolleridir; gerçek iPhone tarayıcısı, bulut senkronizasyonu (o sürümde) ve takvim uygulaması testi değildir.
 - Service worker önbellek sürümü `v8-shell-9` olarak artırıldı.
+
+
+## Ekstreler – elle giriş ve dosyadan okuma
+
+- Ana yol elle giriştir: ekstre başlığı (kart, banka, son 4 hane, hesap kesim tarihi, son ödeme tarihi, ekstre toplamı, asgari ödeme) ve kalemler (tarih, açıklama, tutar, Harcama/İade, kategori, isteğe bağlı taksit). Kalemlerin net toplamı ekstre toplamından farklıysa "Fark: X TL" uyarısı çıkar; kaydetmeyi engellemez.
+- Dosyadan okuma: CSV, Excel (XLS/XLSX), PDF (metin katmanı) ve OCR ile taranmış PDF/görsel (Beta). Şifreli PDF'te şifre sorulur; şifre yalnızca okuma süresince bellekte tutulur, saklanmaz. Okunan satırlar önizlemede düzeltilir, silinir ve onaylanmadan kaydedilmez. Aynı kalem ikinci kez eklenmez.
+- Ayrıştırıcı mimarisi `js/parsers/`: `common.js` (Türkçe tarih/tutar/taksit/kuruş yardımcıları, banka modülü kaydı), `generic.js` (bankadan bağımsız okuma + güven göstergesi), `input.js` (dosya okuma). Banka modülü yalnızca genel okumanın başaramadığı ve gerçek örnekle doğrulanabilen düzenler için yazılır; şu an gerek kalmamıştır.
+- Genel okuma, Türk ekstrelerinin ortak düzenlerini tanır:
+  - Tablo başlığına göre tutar sütununun yeri ("TUTAR · KALAN TAKSİT · PUAN" ise ilk tutar, "… İŞLEM TUTARI" sonda ise son tutar).
+  - Önde "+" ve sonda "(-)" alacak işareti; "Önceki Dönem/Hesap Bakiyesi/Borcu" devreden bakiye.
+  - Yapışık alanlar ("394.04394.04x8"), parantez içindeki asıl işlem tutarı ve puan bölümleri (ParaPuan/Worldpuan) atlanır.
+  - Yazı tipi kodlaması bozuk (EBCDIC) PDF metni OCR'sız çözülür; OCR çıktısındaki satır başı gürültüsü temizlenir.
+  - Kullanıcının 6 gerçek ekstresinde (5 banka; 2'si OCR) ekstre toplamı kuruşu kuruşuna tuttu. Bu dosyalar depoda yoktur; depodaki testler aynı düzenleri taklit eden sentetik verilerdir.
+- Tanınmayan düzende uygulama satırları yine okumaya çalışır; toplam tutmazsa "kontrol et" uyarısı verir ve onaysız kaydetmez.
+- Ekstre içeriği hiçbir sunucuya gönderilmez, saklanmaz (yalnızca kaydettiğin kalemler) ve konsola yazılmaz.
+- İadeler pozitif tutar ve `refund: true` ile saklanır; aylık toplam, kategori dağılımı ve bütçe limitlerinden düşülür.
+- Kartlarda artık yalnızca son 4 hane (`last4`) saklanır; eski verilerdeki tam kart numarası şema 3 göçünde silinir.
+- Gerçek ekstrelerle test: dosyaları `tests/private-fixtures/` klasörüne koy (git dışında, commit edilmez). İsteğe bağlı `<dosya>.expected.json` ile satır sayısı ve toplamlar doğrulanır; klasör yoksa bu testler "atlandı" olarak raporlanır.

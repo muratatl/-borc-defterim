@@ -1,1 +1,3 @@
 node_modules/
+# Gerçek banka ekstreleri: ASLA commit edilmez (repo herkese açık olabilir). Yalnızca yerel testlerde kullanılır.
+tests/private-fixtures/

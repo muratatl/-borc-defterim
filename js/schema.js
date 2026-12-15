@@ -9,8 +9,9 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const APP_ID = 'borc-defterim';
-  const SCHEMA_VERSION = 2; // 1 = sürüm alanı olmayan eski veri (V8.5 ve öncesi)
-  const COLLECTIONS = ['debts', 'cards', 'payments', 'subscriptions', 'expenses', 'snapshots'];
+  const SCHEMA_VERSION = 3; // 1 = sürüm alanı olmayan eski veri (V8.5 ve öncesi), 3 = ekstre kayıtları + kartta yalnızca son 4 hane
+  const COLLECTIONS = ['debts', 'cards', 'payments', 'subscriptions', 'expenses', 'snapshots', 'statements'];
+  const STATEMENT_SOURCES = ['manual', 'csv', 'xlsx', 'pdf', 'ocr', 'paste'];
 
   const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
   const clone = x => JSON.parse(JSON.stringify(x));
@@ -55,6 +56,14 @@
     if (v !== undefined && v !== null && typeof v !== 'boolean') errors.push(`${key} doğru/yanlış olmalı`);
   }
 
+  function last4(rec, key, errors) {
+    const v = rec[key];
+    if (v === undefined || v === null || v === '') return;
+    if (typeof v !== 'string' || !/^\d{4}$/.test(v)) errors.push(`${key} yalnızca kartın son 4 hanesi olmalı`);
+  }
+  // Kartın tam numarası saklanmaz: herhangi bir metinden yalnızca son 4 rakam.
+  function toLast4(v) { const digits = String(v ?? '').replace(/\D/g, ''); return digits.length >= 4 ? digits.slice(-4) : ''; }
+
   const RULES = {
     debts(r, e) {
       id(r, e); text(r, 'name', e, { required: true, nonEmpty: true });
@@ -67,7 +76,8 @@
     cards(r, e) {
       id(r, e); text(r, 'name', e, { required: true, nonEmpty: true });
       for (const k of ['amount', 'limit', 'availableLimit', 'minimum', 'rate', 'statementAmount']) num(r, k, e, { nullable: true });
-      date(r, 'cutDate', e); date(r, 'dueDate', e); oneOf(r, 'status', e, ['active', 'paid']);
+      date(r, 'cutDate', e); date(r, 'dueDate', e); oneOf(r, 'status', e, ['active', 'paid']); last4(r, 'last4', e);
+      if (r.cardNo !== undefined && r.cardNo !== null && r.cardNo !== '') e.push('cardNo saklanmaz; yalnızca last4 kullanılır');
     },
     payments(r, e) {
       id(r, e); text(r, 'name', e, { required: true }); num(r, 'amount', e, { required: true });
@@ -83,6 +93,19 @@
     expenses(r, e) {
       id(r, e); text(r, 'name', e, { required: true, nonEmpty: true }); num(r, 'amount', e, { required: true });
       date(r, 'date', e, { required: true }); text(r, 'category', e);
+      bool(r, 'refund', e); text(r, 'statementId', e);
+      if (r.installment !== undefined && r.installment !== null) {
+        const t = r.installment;
+        const okN = v => v === undefined || v === null || (Number.isInteger(v) && v >= 1 && v <= 99);
+        const has = v => v !== undefined && v !== null;
+        if (!isObj(t) || !okN(t.current) || !okN(t.total) || (!has(t.current) && !has(t.total)) || (has(t.current) && has(t.total) && t.total < t.current)) e.push('installment geçersiz (kaçıncı/toplam)');
+      }
+    },
+    statements(r, e) {
+      id(r, e); text(r, 'cardId', e); text(r, 'bank', e); last4(r, 'last4', e);
+      date(r, 'cutDate', e); date(r, 'dueDate', e);
+      num(r, 'total', e, { nullable: true }); num(r, 'minimum', e, { nullable: true });
+      oneOf(r, 'source', e, STATEMENT_SOURCES); text(r, 'note', e);
     },
     snapshots(r, e) {
       if (!/^\d{4}-\d{2}$/.test(String(r.month || ''))) e.push('month geçersiz');
@@ -133,6 +156,15 @@
         && payments.some(p => isObj(p) && p.sourceId === x.id && (p.type || 'debt') === 'debt')).map(x => x.id);
       if (candidates.length) d.migrationReview = { ...(isObj(d.migrationReview) ? d.migrationReview : {}), reopenCandidates: candidates };
       report.reopenCandidates = candidates;
+    },
+    // 2 -> 3: kartın tam numarası yerine yalnızca son 4 hane (gizlilik); boş ekstre koleksiyonu.
+    2(d, report) {
+      if (Array.isArray(d.cards)) d.cards.forEach(c => {
+        if (!isObj(c) || !Object.prototype.hasOwnProperty.call(c, 'cardNo')) return;
+        const l4 = toLast4(c.cardNo); delete c.cardNo;
+        if (l4) { if (!c.last4) c.last4 = l4; report.maskedCardNumbers++; }
+      });
+      if (!Array.isArray(d.statements)) d.statements = [];
     }
   };
 
@@ -142,7 +174,7 @@
     const from = schemaVersionOf(raw);
     if (from > SCHEMA_VERSION) throw new Error('Bu veri uygulamanın daha yeni bir sürümüne ait; önce uygulamayı güncelle.');
     const data = isObj(raw) ? clone(raw) : {};
-    const report = { renamedExpenses: 0, mergedLimits: [], reopenCandidates: [] };
+    const report = { renamedExpenses: 0, mergedLimits: [], reopenCandidates: [], maskedCardNumbers: 0 };
     for (let v = from; v < SCHEMA_VERSION; v++) MIGRATIONS[v](data, report);
     data.schemaVersion = SCHEMA_VERSION; data.app = APP_ID;
     return { data, from, to: SCHEMA_VERSION, report };
@@ -155,5 +187,5 @@
     return COLLECTIONS.some(c => Array.isArray(raw[c]));
   }
 
-  return { APP_ID, SCHEMA_VERSION, COLLECTIONS, CATEGORY_RENAMES, validateData, migrate, schemaVersionOf, looksLikeBackup, isDate };
+  return { APP_ID, SCHEMA_VERSION, COLLECTIONS, STATEMENT_SOURCES, toLast4, CATEGORY_RENAMES, validateData, migrate, schemaVersionOf, looksLikeBackup, isDate };
 });

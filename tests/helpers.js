@@ -1,6 +1,6 @@
 'use strict';
 // Uçtan uca testler için ortak yardımcılar: depo kökünü statik olarak sunar,
-// index.html'i gerçek Chromium'da açar. Dış ağ (Supabase/CDN) istekleri engellenir;
+// index.html'i gerçek Chromium'da açar. Dış ağ istekleri engellenir (uygulama hiç dış istek yapmamalı);
 // böylece testler çevrimdışı ve deterministik çalışır.
 const http = require('http');
 const fs = require('fs');
@@ -8,7 +8,7 @@ const path = require('path');
 const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.wasm': 'application/wasm', '.gz': 'application/gzip', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
 
 function startServer() {
   return new Promise(resolve => {
@@ -34,8 +34,8 @@ async function launch() {
 
 // Uygulamayı açar. seed verilirse sayfa yüklenmeden önce localStorage'a yazılır.
 // dialogs: prompt/confirm için sırayla verilecek yanıtlar (prompt'a string, confirm'e true/false).
-async function openApp(env, { seed = null, seedRaw = null, serviceWorkers = 'block', dialogs = [], date = null } = {}) {
-  const context = await env.browser.newContext({ serviceWorkers });
+async function openApp(env, { seed = null, seedRaw = null, serviceWorkers = 'block', dialogs = [], date = null, timezoneId = undefined } = {}) {
+  const context = await env.browser.newContext({ serviceWorkers, ...(timezoneId ? { timezoneId } : {}) });
   await context.route(url => !url.href.startsWith(env.origin), route => route.abort());
   const page = await context.newPage();
   const errors = [];

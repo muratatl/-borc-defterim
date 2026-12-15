@@ -15,7 +15,7 @@ test('eski localStorage verisi ilk açılışta IndexedDB\'ye taşınır; localS
   assert.match(await app.page.textContent('#totalDebt'), /750/);
   const s = await app.stored();
   assert.equal(s.debts[0].name, 'Eski borç');
-  assert.equal(s.schemaVersion, 2);
+  assert.equal(s.schemaVersion, await app.page.evaluate(() => BDSchema.SCHEMA_VERSION));
   assert.equal(s.app, 'borc-defterim');
   assert.equal(await app.idb('legacy-localStorage'), JSON.stringify(legacy));
   assert.equal(await app.page.evaluate(() => localStorage.getItem('borcDefterim_v3')), JSON.stringify(legacy));
