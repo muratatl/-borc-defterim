@@ -1,0 +1,12 @@
+{
+  "debts": [
+    { "id": "a1", "name": "Telefon taksidi", "amount": 6000, "monthly": 500, "remaining": 3000, "installments": 6, "day": 12, "recurring": true, "category": "Taksit" },
+    { "id": "a2", "name": "Arkadaşa borç", "amount": "750", "dueDate": "2027-01-20" }
+  ],
+  "cards": [
+    { "id": "c1", "name": "Mavi Kart", "limit": 20000, "amount": 4200, "cutDay": 3, "dueDay": 13 }
+  ],
+  "payments": [
+    { "id": "p1", "name": "Telefon taksidi", "amount": 500, "date": "2026-11-12", "sourceId": "a1" }
+  ]
+}
