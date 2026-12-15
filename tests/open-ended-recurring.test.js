@@ -57,3 +57,16 @@ test('taksitli kredide (taksit>0) son ödeme kaydı hâlâ kapatır', async () =
   assert.equal(s.debts[0].remaining, 0);
   await app.context.close();
 });
+
+test('taksitli kredinin kapanmasına yol açan son ödeme silinince bakiye geri gelir', async () => {
+  const loan = { id: 'l1', name: 'Kredi', category: 'İhtiyaç kredisi', amount: 2000, remaining: 1000, recurring: true, monthly: 1000, day: 5, installments: 1, status: 'active' };
+  const app = await openApp(env, { date: NOW, seed: baseData({ debts: [loan] }), dialogs: ['1000', true] });
+  await app.page.evaluate(() => pay('debt', 'l1'));
+  const id = (await app.stored()).payments[0].id;
+  await app.page.evaluate(id => deletePayment(id), id);
+  const s = await app.stored();
+  assert.equal(s.debts[0].remaining, 1000);
+  assert.equal(s.debts[0].status, 'active');
+  assert.equal(s.debts[0].installments, 1);
+  await app.context.close();
+});
