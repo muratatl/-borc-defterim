@@ -146,12 +146,14 @@ test('#9 ICS dışa aktarma: saldırı içeriği satır/alan enjekte edemez, met
 test('#9 ekstre ekranı: dosyadan gelen işlem ve kart adları düz metin gösterilir; seçim/kategori değişikliği çalışır', async () => {
   const app = await importEvil();
   await app.page.evaluate(p => {
-    statementRows = [{ name: p.img, amount: 10, date: '2026-12-01', category: p.script, selected: true, installment: { current: p.js, total: 3 } }, { name: p.attr, amount: 20, date: '2026-12-02', category: 'Diğer', selected: false }];
-    statementMeta = { name: p.script, cardNo: '1234', statementAmount: 100, limit: null, availableLimit: null, minimum: null, spendAmount: null, feeTotal: null, dueDate: null, cutDate: null, nextCutDate: null };
-    switchTab('statement'); stmtRender();
+    switchTab('statement');
+    stmtOpenEditor({ header: { bank: p.script, last4: '1234', total: 100, cardTarget: 'none' }, rows: [stmtNewRow({ name: p.img, amount: 10, date: '2026-12-01', category: p.script, installment: { current: 1, total: 3 } }), stmtNewRow({ name: p.attr, amount: 20, date: '2026-12-02', category: 'Diğer', selected: false })], meta: { name: p.script, last4: '1234', statementAmount: 100, limit: 5000, availableLimit: 1000, minimum: null, spendAmount: null, feeTotal: null, dueDate: '', cutDate: '', nextCutDate: '' }, source: 'pdf', parse: { confidence: { level: 'low', reasons: [p.script], unparsed: 1 }, unparsed: [p.img + p.attr], bankSupported: false, bankName: '' } });
   }, P);
+  const values = await app.page.$$eval('#statementRows [data-stmt-field="name"]', els => els.map(e => e.value));
+  assert.deepEqual(values, [P.img, P.attr]);
+  assert.equal(await app.page.inputValue('[data-stmt-h="bank"]'), P.script);
   const text = await app.page.textContent('#statementResults');
-  assert.ok(text.includes(P.img) && text.includes(P.attr) && text.includes(P.script));
+  assert.ok(text.includes(P.script) && text.includes(P.img), 'güven nedenleri, tanınamayan satırlar ve kart adı düz metin');
   assert.equal(await app.page.$$eval('#statementResults img, #statementResults script', els => els.length), 0);
   await app.page.locator('#statementRows [data-stmt-select]').nth(1).check();
   assert.equal(await app.page.evaluate(() => statementRows[1].selected), true);

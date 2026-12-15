@@ -74,8 +74,8 @@ test('#16 taranmış PDF: OCR (Beta) kapalıyken yüklenmez ve kullanıcıya aç
   const app = await openTracked();
   assert.match(await app.page.textContent('#view-statement'), /Beta/);
   await analyze(app, 'tarama.pdf', await scannedPdf(env.browser), 'application/pdf');
-  await app.page.waitForFunction(() => /OCR/.test(document.getElementById('statementStatus').textContent), null, { timeout: 20000 });
-  assert.match(await app.page.textContent('#statementStatus'), /taranmış/i);
+  await app.page.waitForFunction(() => /OCR/.test(document.getElementById('statementFallback').textContent), null, { timeout: 20000 });
+  assert.match(await app.page.textContent('#statementFallback'), /okuyamadım[\s\S]*taranmış/i);
   assert.ok(!app.requests.some(u => /tesseract/.test(u)));
   await app.context.close();
 });
@@ -85,9 +85,9 @@ test('#16 taranmış PDF: OCR açılınca çekirdek ve Türkçe+İngilizce dil v
   await app.page.evaluate(() => switchTab('statement'));
   await app.page.check('#statementOCR');
   await analyze(app, 'tarama.pdf', await scannedPdf(env.browser), 'application/pdf');
-  await app.page.waitForFunction(() => statementRows.length >= 1 || /okunamadı|tanınamadı|yüklenemedi/i.test(document.getElementById('statementStatus').textContent), null, { timeout: 180000 });
+  await app.page.waitForFunction(() => statementRows.length >= 1 || /okuyamadım|yüklenemedi/i.test(document.getElementById('statementFallback').textContent + document.getElementById('statementStatus').textContent), null, { timeout: 180000 });
   const rows = await app.page.evaluate(() => statementRows.map(r => [r.name, r.amount]));
-  assert.ok(rows.some(([n, a]) => /M[İI]GROS/i.test(n) && Math.abs(a - 245.9) < 0.01), JSON.stringify(rows) + ' / ' + await app.page.textContent('#statementStatus'));
+  assert.ok(rows.some(([n, a]) => /M[İI]GROS/i.test(n) && Math.abs(a - 245.9) < 0.01), JSON.stringify(rows) + ' / ' + await app.page.textContent('#statementStatus') + await app.page.textContent('#statementFallback'));
   for (const f of ['/vendor/tesseract/tesseract.min.js', '/vendor/tesseract/worker.min.js', '/vendor/tesseract/lang/tur.traineddata.gz', '/vendor/tesseract/lang/eng.traineddata.gz']) assert.ok(app.requests.some(u => u.endsWith(f)), f);
   assert.ok(app.requests.some(u => /\/vendor\/tesseract\/core\/tesseract-core-(simd-)?lstm\.wasm\.js$/.test(u)));
   assert.deepEqual(app.requests.filter(u => !u.startsWith(env.origin) && !SUPABASE(u)), []);
