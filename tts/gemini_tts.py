@@ -3,7 +3,7 @@
 Kurulum:  pip install -U "google-genai>=2.24.0"
 Çalıştırma:
     export GEMINI_API_KEY=...      # anahtar koda yazılmaz
-    python gemini_tts.py           # script.txt -> voice.wav
+    python gemini_tts.py           # script.txt (+ isteğe bağlı style.txt) -> voice.wav
 """
 
 import base64
@@ -18,6 +18,7 @@ VOICE = "Leda"
 LANGUAGE = "tr-TR"
 INPUT_FILE = "script.txt"
 OUTPUT_FILE = "voice.wav"
+STYLE_FILE = "style.txt"
 
 STYLE = (
     "Türkçe konuş. Genç, meraklı ve hafif esprili bir kadın dedektif gibi, "
@@ -56,6 +57,12 @@ def main():
     if not text:
         sys.exit(f"Hata: {INPUT_FILE} boş.")
 
+    # style.txt varsa üslup oradan okunur, yoksa varsayılan STYLE kullanılır.
+    style = STYLE
+    if os.path.exists(STYLE_FILE):
+        with open(STYLE_FILE, encoding="utf-8") as f:
+            style = f.read().strip() or STYLE
+
     # Gemini 3.8 TTS modelleri yalnızca v1beta üzerinde.
     client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
 
@@ -66,7 +73,7 @@ def main():
             {
                 "type": "text",
                 "text": text,
-                "annotations": [{"type": "speech_metadata", "style": STYLE}],
+                "annotations": [{"type": "speech_metadata", "style": style}],
             }
         ],
         response_format={"type": "audio"},
