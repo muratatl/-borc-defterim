@@ -4,9 +4,15 @@ Kurulum:  pip install -U "google-genai>=2.24.0"
 Çalıştırma:
     export GEMINI_API_KEY=...      # anahtar koda yazılmaz
     python gemini_tts.py           # script.txt (+ isteğe bağlı style.txt) -> voice.wav
+    python gemini_tts.py --no-outro   # kapanış parçası eklenmeden, metnin tamamı TTS'e
+
+Kapanış parçası: Metin "Büyüteç nerede?" ile bitiyorsa bu cümle TTS'e gönderilmez;
+yerine bu klasördeki hazır, heyecanlı buyutec_nerede.wav kaydı doğal bir duraktan
+sonra eklenir. Böylece her bölüm aynı imza kapanışla biter.
 """
 
 import base64
+import io
 import os
 import sys
 import wave
@@ -20,6 +26,14 @@ INPUT_FILE = "script.txt"
 OUTPUT_FILE = "voice.wav"
 STYLE_FILE = "style.txt"
 
+RATE = 24000          # mono, 16 bit PCM
+SAMPLE_WIDTH = 2
+
+OUTRO_TEXT = "Büyüteç nerede?"
+OUTRO_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "buyutec_nerede.wav")
+OUTRO_PAUSE_SEC = 0.45     # kapanıştan önceki durak
+SILENCE_THRESHOLD = 400    # bu genliğin altı sessizlik sayılır
+
 STYLE = (
     "Türkçe konuş. Genç, meraklı ve hafif esprili bir kadın dedektif gibi, "
     "samimi bir hikâye anlatıcısı tonunda oku. Orta hızda ve net konuş. "
@@ -29,22 +43,43 @@ STYLE = (
 )
 
 
-def save_wav(path, audio, rate=24000, channels=1, sample_width=2):
-    """Gelen ses ya hazır WAV ya da ham PCM'dir (24 kHz, mono, 16 bit)."""
-    if audio[:4] == b"RIFF":
-        with open(path, "wb") as f:
-            f.write(audio)
-        return
+def to_pcm(audio):
+    """API'den gelen sesi ham PCM'e çevirir (WAV gelirse içinden çıkarır)."""
+    if audio[:4] != b"RIFF":
+        return audio
+    with wave.open(io.BytesIO(audio), "rb") as wf:
+        check_format(wf, "API sesi")
+        return wf.readframes(wf.getnframes())
+
+
+def check_format(wf, name):
+    if (wf.getnchannels(), wf.getframerate(), wf.getsampwidth()) != (1, RATE, SAMPLE_WIDTH):
+        sys.exit(f"Hata: {name} mono/{RATE} Hz/16 bit değil.")
+
+
+def trim_trailing_silence(pcm):
+    """Sondaki sessizliği atar; kapanıştan önceki durak sabit uzunlukta olsun."""
+    end = len(pcm) // SAMPLE_WIDTH
+    while end > 0:
+        sample = int.from_bytes(pcm[(end - 1) * 2:end * 2], "little", signed=True)
+        if abs(sample) >= SILENCE_THRESHOLD:
+            break
+        end -= 1
+    return pcm[:end * SAMPLE_WIDTH]
+
+
+def load_outro():
+    with wave.open(OUTRO_FILE, "rb") as wf:
+        check_format(wf, OUTRO_FILE)
+        return wf.readframes(wf.getnframes())
+
+
+def save_wav(path, pcm):
     with wave.open(path, "wb") as wf:
-        wf.setnchannels(channels)
-        wf.setsampwidth(sample_width)
-        wf.setframerate(rate)
-        wf.writeframes(audio)
-
-
-def wav_duration(path):
-    with wave.open(path, "rb") as wf:
-        return wf.getnframes() / wf.getframerate()
+        wf.setnchannels(1)
+        wf.setsampwidth(SAMPLE_WIDTH)
+        wf.setframerate(RATE)
+        wf.writeframes(pcm)
 
 
 def main():
@@ -62,6 +97,14 @@ def main():
     if os.path.exists(STYLE_FILE):
         with open(STYLE_FILE, encoding="utf-8") as f:
             style = f.read().strip() or STYLE
+
+    use_outro = "--no-outro" not in sys.argv[1:] and text.endswith(OUTRO_TEXT)
+    if use_outro:
+        if not os.path.exists(OUTRO_FILE):
+            sys.exit(f"Hata: kapanış parçası bulunamadı: {OUTRO_FILE}")
+        text = text[: -len(OUTRO_TEXT)].rstrip()
+        if not text:
+            sys.exit("Hata: kapanış cümlesinden önce okunacak metin yok.")
 
     # Gemini 3.8 TTS modelleri yalnızca v1beta üzerinde.
     client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
@@ -85,9 +128,15 @@ def main():
     if not interaction.output_audio or not interaction.output_audio.data:
         sys.exit("Hata: API ses döndürmedi.")
 
-    audio = base64.b64decode(interaction.output_audio.data)
-    save_wav(OUTPUT_FILE, audio)
-    print(f"{OUTPUT_FILE} kaydedildi. Süre: {wav_duration(OUTPUT_FILE):.2f} sn")
+    pcm = to_pcm(base64.b64decode(interaction.output_audio.data))
+    if use_outro:
+        pause = b"\x00" * (int(RATE * OUTRO_PAUSE_SEC) * SAMPLE_WIDTH)
+        pcm = trim_trailing_silence(pcm) + pause + load_outro()
+
+    save_wav(OUTPUT_FILE, pcm)
+    duration = len(pcm) / SAMPLE_WIDTH / RATE
+    note = " (kapanış: buyutec_nerede.wav)" if use_outro else ""
+    print(f"{OUTPUT_FILE} kaydedildi. Süre: {duration:.2f} sn{note}")
 
 
 if __name__ == "__main__":
